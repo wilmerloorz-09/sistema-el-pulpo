@@ -299,7 +299,7 @@ export default function ExtraFrecuentesManager({
                     );
                   })}
                 {!isLoading && !listedProducts.length ? (
-                  <p className="extra-freq-empty">Aún no hay frecuentes de Extra. Agrégalos a la izquierda.</p>
+                  <p className="extra-freq-empty">Aún no hay frecuentes de {listaLabel}. Agrégalos a la izquierda.</p>
                 ) : null}
               </div>
             </div>

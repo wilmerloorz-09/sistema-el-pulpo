@@ -7,6 +7,8 @@ type Props = {
   branchId: string;
   onClose: () => void;
   onAuthorized: (auth: ExtraFreqAdminAuth) => void;
+  /** Nombre de la lista que se va a editar, por ejemplo "Extra normal". */
+  listaLabel?: string;
 };
 
 async function esAdministrador(userId: string, branchId: string): Promise<boolean> {
@@ -39,7 +41,7 @@ async function esAdministrador(userId: string, branchId: string): Promise<boolea
   return Boolean(globalRes.data) || Boolean(branchAdminRes.data) || adminGlobal || adminSucursal;
 }
 
-export default function ExtraAdminAuthDialog({ open, branchId, onClose, onAuthorized }: Props) {
+export default function ExtraAdminAuthDialog({ open, branchId, onClose, onAuthorized, listaLabel }: Props) {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +119,10 @@ export default function ExtraAdminAuthDialog({ open, branchId, onClose, onAuthor
         onSubmit={(e) => void handleSubmit(e)}
       >
         <h2>Autorización requerida</h2>
-        <p>Ingresa usuario y contraseña de un administrador para gestionar frecuentes.</p>
+        <p>
+          Ingresa usuario y contraseña de un administrador para gestionar
+          {listaLabel ? ` frecuentes de ${listaLabel}` : " frecuentes"}.
+        </p>
 
         <label>
           Usuario

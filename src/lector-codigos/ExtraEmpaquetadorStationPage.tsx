@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   fetchFrequentProducts,
   getFrequentProductsQueryKey,
+  type FrequentProductContext,
 } from "@/hooks/useFrequentProducts";
 import {
   fetchMenuTreeNodes,
@@ -305,6 +306,7 @@ export default function ExtraEmpaquetadorStationPage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [gestionarFrecuentes, setGestionarFrecuentes] = useState(false);
   const [authFrecuentesOpen, setAuthFrecuentesOpen] = useState(false);
+  const [frecuentesContext, setFrecuentesContext] = useState<FrequentProductContext>("EXTRA_EMPAQUETADOR");
   const [freqAdminAuth, setFreqAdminAuth] = useState<ExtraFreqAdminAuth | null>(null);
   const [cobroOpen, setCobroOpen] = useState(false);
   const [cobroPreparing, setCobroPreparing] = useState(false);
@@ -1238,7 +1240,7 @@ export default function ExtraEmpaquetadorStationPage() {
                   color: "#1f3a2e",
                   borderRadius: 12,
                   border: "1px solid #d5e0d4",
-                  minWidth: 180,
+                  minWidth: 240,
                   zIndex: 20,
                   boxShadow: "0 10px 30px rgba(0,0,0,.12)",
                   overflow: "hidden",
@@ -1264,13 +1266,37 @@ export default function ExtraEmpaquetadorStationPage() {
                     cursor: "pointer",
                     fontWeight: 600,
                     color: "#1f3a2e",
+                    whiteSpace: "nowrap",
                   }}
                   onClick={() => {
                     setMenuOpen(false);
+                    setFrecuentesContext("EXTRA");
                     setAuthFrecuentesOpen(true);
                   }}
                 >
-                  Gestionar Frecuentes
+                  Frecuentes Normal
+                </button>
+                <button
+                  type="button"
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    textAlign: "left",
+                    border: 0,
+                    background: "transparent",
+                    padding: "12px 14px",
+                    cursor: "pointer",
+                    fontWeight: 600,
+                    color: "#1f3a2e",
+                    whiteSpace: "nowrap",
+                  }}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setFrecuentesContext("EXTRA_EMPAQUETADOR");
+                    setAuthFrecuentesOpen(true);
+                  }}
+                >
+                  Frecuentes empaquetador
                 </button>
                 <button
                   type="button"
@@ -1708,6 +1734,7 @@ export default function ExtraEmpaquetadorStationPage() {
           <ExtraAdminAuthDialog
             open={authFrecuentesOpen}
             branchId={sucursal.id}
+            listaLabel={frecuentesContext === "EXTRA_EMPAQUETADOR" ? "Extra empaquetador" : "Extra normal"}
             onClose={() => setAuthFrecuentesOpen(false)}
             onAuthorized={(auth) => {
               setFreqAdminAuth(auth);
@@ -1715,9 +1742,10 @@ export default function ExtraEmpaquetadorStationPage() {
             }}
           />
           <ExtraFrecuentesManager
+            key={frecuentesContext}
             open={gestionarFrecuentes}
             branchId={sucursal.id}
-            context="EXTRA_EMPAQUETADOR"
+            context={frecuentesContext}
             catalog={catalogAll}
             adminAuth={freqAdminAuth}
             onClose={() => {
