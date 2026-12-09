@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useFrequentProducts, type FrequentProductRow } from "@/hooks/useFrequentProducts";
+import {
+  useFrequentProducts,
+  type FrequentProductContext,
+  type FrequentProductRow,
+} from "@/hooks/useFrequentProducts";
 import type { Database } from "@/integrations/supabase/types";
 import { resolveMenuNodeProductId } from "@/lib/inventarioMenuData";
 import { createAdminSessionClient, type ExtraFreqAdminAuth } from "../dominio/adminSessionClient";
@@ -20,6 +24,8 @@ type Props = {
   catalog: CatalogItem[];
   adminAuth: ExtraFreqAdminAuth | null;
   onClose: () => void;
+  /** Extra normal y Extra empaquetador guardan listas distintas. */
+  context?: FrequentProductContext;
 };
 
 export default function ExtraFrecuentesManager({
@@ -28,12 +34,14 @@ export default function ExtraFrecuentesManager({
   catalog,
   adminAuth,
   onClose,
+  context = "EXTRA",
 }: Props) {
   const [adminClient, setAdminClient] = useState<SupabaseClient<Database> | null>(null);
   const [adminClientError, setAdminClientError] = useState<string | null>(null);
+  const listaLabel = context === "EXTRA_EMPAQUETADOR" ? "Extra empaquetador" : "Extra normal";
   const { products, isLoading, addProduct, removeProduct, reorderProducts } = useFrequentProducts(
     branchId,
-    "EXTRA",
+    context,
     adminClient,
   );
   const [busqueda, setBusqueda] = useState("");
@@ -105,7 +113,7 @@ export default function ExtraFrecuentesManager({
       await addProduct.mutateAsync(menuNodeId);
     } catch (e: any) {
       if (String(e?.message) === "ALREADY_IN_LIST") {
-        setError("Ese producto ya está en frecuentes de Extra.");
+        setError(`Ese producto ya está en frecuentes de ${listaLabel}.`);
       } else {
         setError(e?.message || "No se pudo agregar.");
       }
@@ -178,12 +186,12 @@ export default function ExtraFrecuentesManager({
   };
 
   return (
-    <div className="extra-freq-overlay" role="dialog" aria-modal="true" aria-label="Gestionar frecuentes de Extra">
+    <div className="extra-freq-overlay" role="dialog" aria-modal="true" aria-label={`Gestionar frecuentes de ${listaLabel}`}>
       <div className="extra-freq-modal">
         <div className="extra-freq-head">
           <div>
-            <strong>Frecuentes de Extra</strong>
-            <p>Solo afectan la pestaña Más Frecuentes de este módulo.</p>
+            <strong>Frecuentes de {listaLabel}</strong>
+            <p>Esta lista es solo de {listaLabel}. La otra estación no cambia.</p>
           </div>
           <button type="button" className="extra-freq-close" onClick={onClose} aria-label="Cerrar">
             ×

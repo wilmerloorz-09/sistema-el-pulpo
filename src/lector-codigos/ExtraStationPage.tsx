@@ -1670,6 +1670,7 @@ export default function ExtraStationPage() {
           <ExtraFrecuentesManager
             open={gestionarFrecuentes}
             branchId={sucursal.id}
+            context="EXTRA"
             catalog={catalogAll}
             adminAuth={freqAdminAuth}
             onClose={() => {

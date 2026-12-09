@@ -22,12 +22,13 @@ const CONTEXT_HELP: Record<FrequentProductContext, string> = {
   MESA: "Menú Mesa completo (incluye Platos). Accesos rápidos en órdenes de mesa.",
   TAKEOUT: "Menú Con envase (Para llevar). Accesos rápidos al tomar órdenes para llevar.",
   EXPRESS: "Mismo menú que Express en caja. Accesos rápidos en órdenes Express.",
-  EXTRA: "Menú Mesa sin Platos. Accesos rápidos en órdenes Extra.",
+  EXTRA: "Menú Mesa sin Platos. Accesos rápidos de Extra normal.",
+  EXTRA_EMPAQUETADOR: "Menú Mesa sin Platos. Accesos rápidos de Extra empaquetador. No comparte la lista con Extra normal.",
 };
 
 function parseFrequentContext(raw: string | null): FrequentProductContext {
   const value = String(raw ?? "").trim().toUpperCase();
-  if (value === "MESA" || value === "TAKEOUT" || value === "EXPRESS" || value === "EXTRA") {
+  if (value === "MESA" || value === "TAKEOUT" || value === "EXPRESS" || value === "EXTRA" || value === "EXTRA_EMPAQUETADOR") {
     return value;
   }
   return "MESA";
@@ -215,7 +216,7 @@ export default function FrequentProductsAdmin() {
             <h2 className="font-display text-lg font-bold text-foreground">Más frecuentes</h2>
             <p className="mt-1 text-sm text-muted-foreground">{CONTEXT_HELP[context]}</p>
           </div>
-          <div className="w-full sm:w-56">
+          <div className="w-full sm:w-64">
             <label className="mb-1 block text-xs font-semibold text-muted-foreground">Configurar para</label>
             <Select value={context} onValueChange={(value) => setContext(value as FrequentProductContext)}>
               <SelectTrigger className="h-11 rounded-xl">
@@ -237,7 +238,7 @@ export default function FrequentProductsAdmin() {
         <div className="min-h-[480px] rounded-[24px] border border-orange-200 bg-white/90 p-3 shadow-sm sm:p-4">
           {context === "MESA" ? (
             <MenuNavigator menuScope="TABLE" hidePrices onSelectProduct={handleSelectProduct} />
-          ) : context === "EXTRA" ? (
+          ) : context === "EXTRA" || context === "EXTRA_EMPAQUETADOR" ? (
             <MenuNavigator
               menuScope="TABLE"
               hidePrices

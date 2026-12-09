@@ -532,8 +532,8 @@ export default function ExtraEmpaquetadorStationPage() {
   });
 
   const frequentQuery = useQuery({
-    queryKey: getFrequentProductsQueryKey(sucursal?.id, "EXTRA"),
-    queryFn: () => fetchFrequentProducts(sucursal!.id, "EXTRA"),
+    queryKey: getFrequentProductsQueryKey(sucursal?.id, "EXTRA_EMPAQUETADOR"),
+    queryFn: () => fetchFrequentProducts(sucursal!.id, "EXTRA_EMPAQUETADOR"),
     enabled: Boolean(sucursal?.id),
     staleTime: 30_000,
   });
@@ -1428,7 +1428,7 @@ export default function ExtraEmpaquetadorStationPage() {
                   {menuQuery.isLoading || frequentQuery.isLoading || stockBodegaQuery.isLoading
                     ? "Cargando productos…"
                     : tab === "frecuentes"
-                      ? "No hay frecuentes de Extra con stock en bodega sucursal."
+                      ? "No hay frecuentes de Extra empaquetador con stock en bodega sucursal."
                       : tab === "jugos"
                         ? "No hay jugos en el menú."
                         : tab === "varios"
@@ -1717,6 +1717,7 @@ export default function ExtraEmpaquetadorStationPage() {
           <ExtraFrecuentesManager
             open={gestionarFrecuentes}
             branchId={sucursal.id}
+            context="EXTRA_EMPAQUETADOR"
             catalog={catalogAll}
             adminAuth={freqAdminAuth}
             onClose={() => {

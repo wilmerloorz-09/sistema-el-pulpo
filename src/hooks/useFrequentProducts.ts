@@ -6,13 +6,14 @@ import type { MenuNode } from "@/hooks/useMenuTree";
 
 type DbClient = SupabaseClient<Database>;
 
-export type FrequentProductContext = "MESA" | "TAKEOUT" | "EXPRESS" | "EXTRA";
+export type FrequentProductContext = "MESA" | "TAKEOUT" | "EXPRESS" | "EXTRA" | "EXTRA_EMPAQUETADOR";
 
 export const FREQUENT_PRODUCT_CONTEXTS: Array<{ value: FrequentProductContext; label: string }> = [
   { value: "MESA", label: "Mesa" },
   { value: "TAKEOUT", label: "Para llevar" },
   { value: "EXPRESS", label: "Express" },
-  { value: "EXTRA", label: "Extra" },
+  { value: "EXTRA", label: "Extra normal" },
+  { value: "EXTRA_EMPAQUETADOR", label: "Extra empaquetador" },
 ];
 
 export interface FrequentProductRow {
