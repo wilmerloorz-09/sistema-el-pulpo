@@ -4,7 +4,7 @@ import { Loader2, PackageCheck, ScanBarcode, Store } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Sucursal } from "./dominio/tipos";
-import { setExtraStationBranchId } from "./extraStationBranch";
+import { extraPathWithBranch, setExtraStationBranchId } from "./extraStationBranch";
 
 type Step = "branch" | "mode" | "loading";
 
@@ -79,12 +79,13 @@ export default function ExtraAccesoPage() {
       setErrorMsg(null);
       try {
         await activarSucursal(sucursal);
+        const destinoConSucursal = extraPathWithBranch(destino, sucursal.id);
         // Extra normal y Extra Empaquetador requieren sesión para operar.
         if (!user) {
-          navigate(`/login?next=${encodeURIComponent(destino)}`, { replace: true });
+          navigate(`/login?next=${encodeURIComponent(destinoConSucursal)}`, { replace: true });
           return;
         }
-        navigate(destino, { replace: true });
+        navigate(destinoConSucursal, { replace: true });
       } catch (e: any) {
         setErrorMsg(e?.message || "No se pudo activar la sucursal.");
         setBusy(false);

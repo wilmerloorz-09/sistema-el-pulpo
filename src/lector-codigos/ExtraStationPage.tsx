@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -281,6 +281,7 @@ function BagIcon() {
 
 export default function ExtraStationPage() {
   const { user, signOut, loading: authLoading } = useAuth();
+  const { search: sucursalSearch } = useLocation();
 
   const [sucursal, setSucursal] = useState<Sucursal | null>(null);
   const [cargandoSucursales, setCargandoSucursales] = useState(false);
@@ -402,7 +403,7 @@ export default function ExtraStationPage() {
     return () => {
       cancel = true;
     };
-  }, [authLoading, user]);
+  }, [authLoading, user, sucursalSearch]);
 
   useEffect(() => {
     const on = () => setOnline(true);

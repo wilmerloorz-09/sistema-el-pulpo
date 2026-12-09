@@ -33,6 +33,22 @@ type LoginBranch = {
 
 const LOGIN_BRANCH_DEFAULT = "__select_branch__";
 
+/** Si el destino es Extra, la sucursal del login manda sobre la guardada en el equipo. */
+function nextPathForExtra(nextPath: string, selectedBranchId: string | null): string {
+  if (!selectedBranchId) return nextPath;
+  if (
+    nextPath !== "/extra"
+    && nextPath !== "/extra-empaquetador"
+    && !nextPath.startsWith("/extra?")
+    && !nextPath.startsWith("/extra-empaquetador?")
+  ) {
+    return nextPath;
+  }
+  const url = new URL(nextPath, window.location.origin);
+  url.searchParams.set("sucursal", selectedBranchId);
+  return `${url.pathname}${url.search}`;
+}
+
 const getLoginErrorMessage = (rawMessage?: string) => {
   const message = rawMessage?.trim() || "No se pudo iniciar sesion.";
   const normalized = message
@@ -166,7 +182,13 @@ const Login = () => {
       </div>
     );
   }
-  if (user) return <Navigate to={nextPath} replace />;
+  if (user) {
+    const destino = nextPathForExtra(
+      nextPath,
+      branchId && branchId !== LOGIN_BRANCH_DEFAULT ? branchId : null,
+    );
+    return <Navigate to={destino} replace />;
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

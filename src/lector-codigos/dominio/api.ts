@@ -10,6 +10,7 @@ import type {
   Sucursal,
 } from "./tipos";
 import { normalizarCodigo } from "./formato";
+import { getExtraStationBranchId, setExtraStationBranchId } from "../extraStationBranch";
 
 function mapSucursal(b: any): Sucursal {
   return {
@@ -47,14 +48,8 @@ export async function listarSucursalesAccesibles(): Promise<Sucursal[]> {
 
 /** Sucursal de la estación Extra (portal) o la activa en el POS. */
 export async function obtenerSucursalActiva(): Promise<Sucursal | null> {
-  let stationId: string | null = null;
-  try {
-    stationId =
-      sessionStorage.getItem("extraStationBranchId")
-      || localStorage.getItem("extraStationBranchId");
-  } catch {
-    stationId = null;
-  }
+  const stationId = getExtraStationBranchId();
+  if (stationId) setExtraStationBranchId(stationId);
 
   // Extra público: resolver sucursal sin sesión.
   if (stationId) {

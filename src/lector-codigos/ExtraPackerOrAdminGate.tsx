@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { getExtraStationBranchId } from "./extraStationBranch";
@@ -9,7 +9,8 @@ import { getExtraStationBranchId } from "./extraStationBranch";
  */
 export default function ExtraPackerOrAdminGate({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading, signOut } = useAuth();
-  const branchId = getExtraStationBranchId();
+  const { search } = useLocation();
+  const branchId = getExtraStationBranchId(search);
   const [status, setStatus] = useState<"loading" | "allowed" | "denied">("loading");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
