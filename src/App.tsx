@@ -43,6 +43,8 @@ import Promociones from "./pages/Promociones";
 import PromocionesConsulta from "./pages/PromocionesConsulta";
 import PromocionRegistro from "./pages/PromocionRegistro";
 import QrPedido from "./pages/QrPedido";
+import PedidosExpress from "./pages/PedidosExpress";
+import { ExpressPedidosAuthProvider } from "@/contexts/ExpressPedidosAuthContext";
 import Campanas from "./pages/Campanas";
 import CampanaDetalle from "./pages/CampanaDetalle";
 import Despacho from "./pages/Despacho";
@@ -416,6 +418,9 @@ const InstallPrompt = () => {
   if (window.location.pathname.startsWith("/qr-pedido")) {
     return null;
   }
+  if (window.location.pathname.startsWith("/pedidos-express")) {
+    return null;
+  }
 
   useEffect(() => {
     if (!import.meta.env.PROD) return;
@@ -529,6 +534,14 @@ const App = () => (
               <Route path="/login" element={<Login />} />
               <Route path="/promociones/registro" element={<PromocionRegistro />} />
               <Route path="/qr-pedido/:token" element={<QrPedido />} />
+              <Route
+                path="/pedidos-express"
+                element={
+                  <ExpressPedidosAuthProvider>
+                    <PedidosExpress />
+                  </ExpressPedidosAuthProvider>
+                }
+              />
               <Route path="/imprimir-reporte-caja" element={<PrintCashReport />} />
               <Route path="/extra-acceso" element={<ExtraAccesoPage />} />
               <Route

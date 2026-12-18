@@ -22,6 +22,7 @@ import {
   Landmark,
   QrCode,
   UserCog,
+  Zap,
   Wallet,
   Truck,
 } from "lucide-react";
@@ -38,6 +39,7 @@ import CloneBranchCatalog from "@/components/admin/CloneBranchCatalog";
 import FrequentProductsAdmin from "@/components/admin/FrequentProductsAdmin";
 import MenuNodesCrud from "@/components/admin/MenuNodesCrud";
 import QrMesasAdmin from "@/components/admin/QrMesasAdmin";
+import UsuariosExpressAdmin from "@/components/admin/UsuariosExpressAdmin";
 import TemporarySupervisorAdmin from "@/components/admin/TemporarySupervisorAdmin";
 import ProveedoresAdmin from "@/components/admin/ProveedoresAdmin";
 import ProductosGlobalesAdmin from "@/components/admin/ProductosGlobalesAdmin";
@@ -211,6 +213,13 @@ const TABS: AdminTab[] = [
     icon: <QrCode className="h-4 w-4" />,
     component: QrMesasAdmin,
     visible: (permissions, isGlobalAdmin) => isGlobalAdmin || canManage(permissions, "admin_sucursal") || canManage(permissions, "admin_global"),
+  },
+  {
+    value: "usuarios-express",
+    label: "Pedidos Express",
+    icon: <Zap className="h-4 w-4" />,
+    component: UsuariosExpressAdmin,
+    visible: (_permissions, isGlobalAdmin) => isGlobalAdmin,
   },
   {
     value: "modifiers",
