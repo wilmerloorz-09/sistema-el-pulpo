@@ -277,7 +277,7 @@ const ADMIN_CATEGORIES: AdminCategoryDef[] = [
     id: "organization",
     label: "Organización",
     icon: <Building2 className="h-4 w-4" />,
-    tabValues: ["branches", "users", "temporary-supervisor", "proveedores"],
+    tabValues: ["branches", "users", "usuarios-express", "temporary-supervisor", "proveedores"],
   },
   {
     id: "menu-sales",
