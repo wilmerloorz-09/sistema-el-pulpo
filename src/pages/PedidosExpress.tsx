@@ -667,7 +667,7 @@ function PedidosExpressApp() {
                 disabled={submitLoading || cart.length === 0}
                 onClick={() => void handleSubmit()}
               >
-                {submitLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Enviar a cocina"}
+                {submitLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Enviar pedido"}
               </Button>
             </div>
           </section>
