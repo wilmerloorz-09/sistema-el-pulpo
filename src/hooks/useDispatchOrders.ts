@@ -11,6 +11,7 @@ import { computeOperationalQuantities, computeDispatchableQtyFromSnapshotItem, f
 import { fetchActivePaidQuantityByOrderItemId } from "@/lib/orderItemActivePayments";
 import type { DispatchView } from "@/hooks/useDispatchAccess";
 import { buildUserDisplayMap } from "@/lib/userDisplay";
+import { fetchDeliveryCreatorNames, resolveCreatorDisplayName } from "@/lib/deliveryCreatorName";
 import { useBranchShiftGate } from "@/hooks/useBranchShiftGate";
 import {
   getOpenCashShiftForBranch,
@@ -828,6 +829,7 @@ export function useDispatchOrders(scope: DispatchView, options: UseDispatchOrder
         }
 
         creatorNameMap = buildUserDisplayMap(bundle.profiles);
+        const deliveryNames = await fetchDeliveryCreatorNames(activeOrders.map((order) => order.id));
         // Importante: hasEnabledPacker debe mirar TODOS los empacadores del turno.
         // bundle.packer_user_ids solo lista creadores de la cola que también empacan;
         // si el empacador no creó órdenes, Servir dejaría “Con envase” en platos.
@@ -914,7 +916,7 @@ export function useDispatchOrders(scope: DispatchView, options: UseDispatchOrder
         const allCards = allPermittedOrders.flatMap((order) => {
           const orderWithContext = {
             ...order,
-            created_by_name: order.created_by ? (creatorNameMap[order.created_by] ?? "Usuario") : null,
+            created_by_name: resolveCreatorDisplayName(order, creatorNameMap, deliveryNames),
             table_name: mapDispatchOrderTableName(order, tablesMap),
             split_code: order.split_id ? splitsMap[order.split_id] ?? null : null,
             is_packer_order: order.created_by ? packerUserIds.has(order.created_by) : false,
@@ -1027,6 +1029,7 @@ export function useDispatchOrders(scope: DispatchView, options: UseDispatchOrder
         fetchEnabledPackerUserIds(openShift.id),
       ]);
       creatorNameMap = buildUserDisplayMap(creatorProfiles);
+      const deliveryNames = await fetchDeliveryCreatorNames(activeOrders.map((order) => order.id));
       packerUserIds = enabledPackerUserIds;
       const hasEnabledPacker = packerUserIds.size > 0;
 
@@ -1155,7 +1158,7 @@ export function useDispatchOrders(scope: DispatchView, options: UseDispatchOrder
       const allCards = allPermittedOrders.flatMap((order) => {
         const orderWithContext = {
           ...order,
-          created_by_name: order.created_by ? (creatorNameMap[order.created_by] ?? "Usuario") : null,
+          created_by_name: resolveCreatorDisplayName(order, creatorNameMap, deliveryNames),
           table_name: mapDispatchOrderTableName(order, tablesMap),
           split_code: order.split_id ? splitsMap[order.split_id] ?? null : null,
           is_packer_order: order.created_by ? packerUserIds.has(order.created_by) : false,

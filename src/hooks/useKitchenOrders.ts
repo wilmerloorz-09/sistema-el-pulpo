@@ -5,6 +5,7 @@ import { useBranch } from "@/contexts/BranchContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { computeOperationalQuantities, fetchOperationalMapsForOrders } from "@/lib/orderOperational";
 import { buildUserDisplayMap } from "@/lib/userDisplay";
+import { resolveCreatorDisplayName } from "@/lib/deliveryCreatorName";
 import { useBranchShiftGate } from "@/hooks/useBranchShiftGate";
 import { getOpenCashShiftForBranch, orderBelongsToOpenCashShift, repairOpenShiftOrderCashShiftIds, openCashShiftFromGate } from "@/lib/openCashShift";
 import { OPERATIONAL_STALE_MS, OPERATIONAL_LIST_BACKUP_POLL_MS, useAdaptiveRefetchInterval, useOperationalOrdersRealtime, invalidateOperationalOrderQueries } from "@/lib/queryEgress";
@@ -95,6 +96,7 @@ export function useKitchenOrders() {
         is_special: boolean | null;
         is_tray_order?: boolean | null;
         created_by?: string | null;
+        creado_por_usuario_express_nombre?: string | null;
         table_id: string | null;
         split_id: string | null;
         updated_at: string;
@@ -103,7 +105,7 @@ export function useKitchenOrders() {
         cash_shift_id?: string | null;
         created_at?: string | null;
       }>("orders", {
-        select: "id, order_number, order_code, order_type, is_special, is_tray_order, created_by, table_id, split_id, created_at, updated_at, sent_to_kitchen_at, status, locked_for_editing, cash_shift_id",
+        select: "id, order_number, order_code, order_type, is_special, is_tray_order, created_by, creado_por_usuario_express_nombre, table_id, split_id, created_at, updated_at, sent_to_kitchen_at, status, locked_for_editing, cash_shift_id",
         branchId: activeBranchId,
         filters: [
           { column: "status", op: "in", value: ["SENT_TO_KITCHEN", "READY"] },
@@ -244,7 +246,7 @@ export function useKitchenOrders() {
             is_special: Boolean(order.is_special),
             is_tray_order: Boolean(order.is_tray_order),
             created_by: order.created_by ?? null,
-            created_by_name: order.created_by ? (creatorNameMap[order.created_by] ?? "Usuario") : null,
+            created_by_name: resolveCreatorDisplayName(order, creatorNameMap),
             table_name: order.table_id ? tablesMap[order.table_id] ?? null : null,
             split_code: order.split_id ? splitsMap[order.split_id] ?? null : null,
             sent_at: sentAt,

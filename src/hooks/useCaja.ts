@@ -11,6 +11,7 @@ import { buildMethodSummaryFromPayments } from "@/lib/paymentSummary";
 import { computeOperationalQuantities, computeUndispatchedQuantity, fetchOperationalMapsForOrders } from "@/lib/orderOperational";
 import type { Database } from "@/integrations/supabase/types";
 import { buildUserDisplayMap, getUserDisplayName } from "@/lib/userDisplay";
+import { fetchDeliveryCreatorNames, resolveCreatorDisplayName } from "@/lib/deliveryCreatorName";
 import { useBranchShiftGate } from "@/hooks/useBranchShiftGate";
 import { getOrderQueryKey } from "@/hooks/useOrder";
 import { getOpenCashShiftForBranch, orderBelongsToOpenCashShift, repairOpenShiftOrderCashShiftIds, openCashShiftFromGate } from "@/lib/openCashShift";
@@ -1132,7 +1133,7 @@ export async function buildPayableOrderById(params: {
   const { orderId, branchId, workflowMode, forRecharge = false } = params;
 
   const orderRows = await dbSelectStrict<any>("orders", {
-    select: "id, order_number, order_code, order_type, table_id, split_id, status, is_special, is_tray_order, created_by, special_total_manual, special_group_total, special_origin_table_id, table_name_snapshot, locked_for_editing, notes, cliente_id",
+    select: "id, order_number, order_code, order_type, table_id, split_id, status, is_special, is_tray_order, created_by, creado_por_usuario_express_nombre, special_total_manual, special_group_total, special_origin_table_id, table_name_snapshot, locked_for_editing, notes, cliente_id",
     branchId,
     filters: [{ column: "id", op: "eq", value: orderId }],
     skipLocalCache: true,
@@ -1196,8 +1197,8 @@ export async function buildPayableOrderById(params: {
     splitCode = splits[0]?.split_code ?? null;
   }
 
-  let createdByName: string | null = null;
-  if (order.created_by) {
+  let createdByName: string | null = resolveCreatorDisplayName(order);
+  if (!createdByName && order.created_by) {
     const profiles = await dbSelect<any>("profiles", {
       select: "id, first_name, full_name, username, alias, email",
       filters: [{ column: "id", op: "eq", value: order.created_by }],
@@ -2144,6 +2145,8 @@ export function useCaja(params?: {
 
       if (activeOrders.length === 0) return [];
 
+      const deliveryNames = await fetchDeliveryCreatorNames(activeOrders.map((order) => order.id));
+
       const resolveTableName = (tableId: string | null, snapshotName?: string | null): string | null => {
         if (tableId && (tablesMap as any)[tableId]) {
           const t = (tablesMap as any)[tableId];
@@ -2258,7 +2261,7 @@ export function useCaja(params?: {
             is_tray_order: isTrayOrder,
             locked_for_editing: Boolean(o.locked_for_editing),
             created_by: o.created_by ?? null,
-            created_by_name: o.created_by ? (creatorNameMap[o.created_by] ?? "Usuario") : null,
+            created_by_name: resolveCreatorDisplayName(o, creatorNameMap, deliveryNames),
             cliente: o.cliente_id ? (clientesMap[o.cliente_id] ?? null) : null,
             special_total_manual: specialManualTotal,
             special_group_total: (o as { special_group_total?: number | null }).special_group_total == null
@@ -2473,7 +2476,7 @@ export function useCaja(params?: {
       }
 
       const ordersInRange = await dbSelect<any>("orders", {
-        select: "id, order_number, order_code, order_type, table_id, split_id, branch_id, status, is_special, special_total_manual, created_by, table_name_snapshot, notes",
+        select: "id, order_number, order_code, order_type, table_id, split_id, branch_id, status, is_special, special_total_manual, created_by, creado_por_usuario_express_nombre, table_name_snapshot, notes",
         filters: [
           { column: "id", op: "in", value: paymentOrderIds },
           { column: "branch_id", op: "eq", value: activeBranchId }
@@ -2834,7 +2837,7 @@ export function useCaja(params?: {
               order_type: displayOrder.order_type,
               is_special: Boolean(displayOrder.is_special),
               created_by: (displayOrder as any).created_by ?? null,
-              created_by_name: (displayOrder as any).created_by ? (orderCreatorNameMap[(displayOrder as any).created_by] ?? "Usuario") : null,
+              created_by_name: resolveCreatorDisplayName(displayOrder as any, orderCreatorNameMap),
               table_name:
                 displayOrder.order_type === "DINE_IN"
                   ? resolveTableName(displayOrder.table_id, (displayOrder as any).table_name_snapshot)
@@ -2885,7 +2888,7 @@ export function useCaja(params?: {
             order_type: displayOrder.order_type,
             is_special: Boolean(displayOrder.is_special),
             created_by: (displayOrder as any).created_by ?? null,
-            created_by_name: (displayOrder as any).created_by ? (orderCreatorNameMap[(displayOrder as any).created_by] ?? "Usuario") : null,
+            created_by_name: resolveCreatorDisplayName(displayOrder as any, orderCreatorNameMap),
             table_name:
               displayOrder.order_type === "DINE_IN"
                 ? resolveTableName(displayOrder.table_id, (displayOrder as any).table_name_snapshot)

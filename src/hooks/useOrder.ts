@@ -14,6 +14,7 @@ import {
   type OrderOperationalSnapshotRow,
 } from "@/lib/orderOperational";
 import { buildUserDisplayMap, getUserDisplayName } from "@/lib/userDisplay";
+import { resolveCreatorDisplayName } from "@/lib/deliveryCreatorName";
 import {
   getOpenCashShiftForBranch,
   orderBelongsToOpenCashShift,
@@ -699,7 +700,7 @@ export async function fetchExpressSiblingOrders(branchId: string): Promise<Sibli
 
   const expressOrders = (
     await dbSelect<any>("orders", {
-      select: "id, order_number, order_code, table_order_position, status, created_at, sent_to_kitchen_at, cash_shift_id, created_by, order_items(id, total)",
+      select: "id, order_number, order_code, table_order_position, status, created_at, sent_to_kitchen_at, cash_shift_id, created_by, creado_por_usuario_express_nombre, order_items(id, total)",
       filters: [
         { column: "branch_id", op: "eq", value: branchId },
         { column: "order_type", op: "eq", value: "EXPRESS" },
@@ -743,7 +744,7 @@ export async function fetchExpressSiblingOrders(branchId: string): Promise<Sibli
       order_number: sibling.order_number,
       order_code: sibling.order_code ?? null,
       status: sibling.status ?? null,
-      created_by_name: sibling.created_by ? (creatorNameMap[sibling.created_by] ?? "Usuario") : null,
+      created_by_name: resolveCreatorDisplayName(sibling, creatorNameMap),
       split_code: null,
       table_order_position: Number(sibling.table_order_position ?? 0) || null,
       created_at: sibling.created_at ?? null,
@@ -842,7 +843,7 @@ async function fetchOrderDetailInternal(orderId: string): Promise<Order | null> 
   
   const startOrders = Date.now();
   const orders = await dbSelect<any>("orders", {
-    select: "id, order_number, order_code, status, order_type, menu_scope, is_special, is_tray_order, special_total_manual, special_group_total, special_reason, special_marked_at, branch_id, table_id, table_order_position, split_id, created_by, created_at, sent_to_kitchen_at, ready_at, dispatched_at, paid_at, cancelled_at, cancel_requested_at, table_name_snapshot, special_origin_table_id, cash_shift_id",
+    select: "id, order_number, order_code, status, order_type, menu_scope, is_special, is_tray_order, special_total_manual, special_group_total, special_reason, special_marked_at, branch_id, table_id, table_order_position, split_id, created_by, creado_por_usuario_express_nombre, created_at, sent_to_kitchen_at, ready_at, dispatched_at, paid_at, cancelled_at, cancel_requested_at, table_name_snapshot, special_origin_table_id, cash_shift_id",
     filters: [{ column: "id", op: "eq", value: orderId }]
   });
   console.log(`[PERF] Consultar orders tomo: ${Date.now() - startOrders}ms`);
@@ -1082,7 +1083,7 @@ async function fetchOrderDetailInternal(orderId: string): Promise<Order | null> 
     split_code: splitCode,
     table_name: tableName,
     created_by: order.created_by ?? null,
-    created_by_name: null,
+    created_by_name: resolveCreatorDisplayName(order),
     items: enrichedItems,
     siblings,
   } as Order;
