@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Check,
   ChevronLeft,
+  ClipboardList,
   GlassWater,
   ImageIcon,
   Loader2,
@@ -37,6 +38,7 @@ import {
 import { useExpressPedidosAuth } from "@/contexts/ExpressPedidosAuthContext";
 import {
   crearOrdenPedidosExpress,
+  listarPedidosEnviadosExpress,
   listarSucursalesPedidosExpress,
   nombreVisibleExpress,
   obtenerMenuPedidosExpress,
@@ -44,10 +46,21 @@ import {
   type MenuNodeExpress,
   type ModificadorExpress,
   type OrdenExpressCreada,
+  type PedidoEnviadoExpress,
   type SucursalExpress,
 } from "@/services/pedidosExpressDb";
 
-type Step = "menu" | "carrito" | "exito";
+type Step = "menu" | "carrito" | "enviados" | "exito";
+
+function formatPedidoEnviadoHora(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("es-EC", {
+    timeZone: "America/Guayaquil",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
 
 type CartItem = {
   key: string;
@@ -221,6 +234,9 @@ function PedidosExpressApp() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [ordenCreada, setOrdenCreada] = useState<OrdenExpressCreada | null>(null);
+  const [enviados, setEnviados] = useState<PedidoEnviadoExpress[]>([]);
+  const [enviadosLoading, setEnviadosLoading] = useState(false);
+  const [enviadosError, setEnviadosError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!token || !contexto) return;
@@ -345,6 +361,33 @@ function PedidosExpressApp() {
     [cart],
   );
   const cartCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
+
+  useEffect(() => {
+    if (step !== "enviados" || !token) return;
+    const activeToken = token;
+    let cancelled = false;
+
+    async function loadEnviados() {
+      setEnviadosLoading(true);
+      setEnviadosError(null);
+      try {
+        const rows = await listarPedidosEnviadosExpress(activeToken);
+        if (!cancelled) setEnviados(rows);
+      } catch (err) {
+        if (!cancelled) {
+          setEnviados([]);
+          setEnviadosError(err instanceof Error ? err.message : "No se pudieron cargar los pedidos enviados.");
+        }
+      } finally {
+        if (!cancelled) setEnviadosLoading(false);
+      }
+    }
+
+    void loadEnviados();
+    return () => {
+      cancelled = true;
+    };
+  }, [step, token]);
 
   const selectL1 = (nodeId: string) => setPathIds([nodeId]);
   const drillDown = (node: MenuNodeExpress) => {
@@ -478,6 +521,22 @@ function PedidosExpressApp() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {step !== "exito" ? (
+              <button
+                type="button"
+                onClick={() => setStep(step === "enviados" ? "menu" : "enviados")}
+                className={cn(
+                  "inline-flex h-11 items-center gap-1 rounded-2xl border px-3 text-xs font-bold",
+                  step === "enviados"
+                    ? "border-primary bg-orange-50 text-primary"
+                    : "border-orange-200 bg-white text-muted-foreground",
+                )}
+                aria-label={step === "enviados" ? "Volver al menú" : "Ver enviados"}
+              >
+                <ClipboardList className="h-4 w-4" />
+                Enviados
+              </button>
+            ) : null}
             {step !== "exito" ? (
               <button
                 type="button"
@@ -673,6 +732,75 @@ function PedidosExpressApp() {
           </section>
         ) : null}
 
+        {step === "enviados" ? (
+          <section className="space-y-4">
+            <div>
+              <h2 className="font-display text-xl font-black">Enviados</h2>
+              <p className="text-sm text-muted-foreground">Lo que enviaste hoy.</p>
+            </div>
+
+            {enviadosLoading ? (
+              <div className="flex justify-center py-10">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              </div>
+            ) : null}
+
+            {enviadosError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {enviadosError}
+              </p>
+            ) : null}
+
+            {!enviadosLoading && !enviadosError && enviados.length === 0 ? (
+              <p className="rounded-3xl border border-orange-100 bg-white p-4 text-sm text-muted-foreground">
+                Hoy no has enviado pedidos.
+              </p>
+            ) : null}
+
+            {!enviadosLoading && enviados.length > 0 ? (
+              <div className="space-y-3">
+                {enviados.map((pedido) => (
+                  <article key={pedido.order_id} className="rounded-3xl border border-orange-100 bg-white p-4 shadow-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-black">
+                          {pedido.order_code || `#${pedido.order_number ?? "—"}`}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatPedidoEnviadoHora(pedido.created_at)} · {pedido.branch_name}
+                        </p>
+                      </div>
+                      <p className="shrink-0 font-black text-primary">
+                        {formatPedidosExpressMoney(Number(pedido.total ?? 0))}
+                      </p>
+                    </div>
+                    <ul className="mt-3 space-y-2 border-t border-orange-50 pt-3">
+                      {(pedido.items ?? []).map((item, index) => (
+                        <li key={`${pedido.order_id}-${index}`} className="flex items-start justify-between gap-3 text-sm">
+                          <div className="min-w-0">
+                            <p className="font-semibold">
+                              {item.description} <span className="font-bold text-muted-foreground">x {item.quantity}</span>
+                            </p>
+                            {item.modifiers?.length ? (
+                              <p className="text-xs text-muted-foreground">{item.modifiers.join(", ")}</p>
+                            ) : null}
+                            {item.note ? (
+                              <p className="text-xs text-muted-foreground">{item.note}</p>
+                            ) : null}
+                          </div>
+                          <span className="shrink-0 font-semibold">
+                            {formatPedidosExpressMoney(Number(item.total ?? 0))}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                ))}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
         {step === "exito" && ordenCreada ? (
           <section className="flex flex-col items-center gap-4 py-8 text-center">
             <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
@@ -687,16 +815,29 @@ function PedidosExpressApp() {
                 {formatPedidosExpressMoney(Number(ordenCreada.total ?? 0))}
               </p>
             </div>
-            <Button
-              type="button"
-              className="h-12 w-full max-w-xs rounded-2xl font-bold"
-              onClick={() => {
-                setOrdenCreada(null);
-                setStep("menu");
-              }}
-            >
-              Nuevo pedido
-            </Button>
+            <div className="flex w-full max-w-xs flex-col gap-2">
+              <Button
+                type="button"
+                className="h-12 w-full rounded-2xl font-bold"
+                onClick={() => {
+                  setOrdenCreada(null);
+                  setStep("enviados");
+                }}
+              >
+                Ver enviados
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 w-full rounded-2xl font-bold"
+                onClick={() => {
+                  setOrdenCreada(null);
+                  setStep("menu");
+                }}
+              >
+                Nuevo pedido
+              </Button>
+            </div>
           </section>
         ) : null}
       </main>

@@ -58,6 +58,24 @@ export type OrdenExpressCreada = {
   status: string;
 };
 
+export type PedidoEnviadoExpressItem = {
+  description: string;
+  quantity: number;
+  total: number;
+  note: string | null;
+  modifiers: string[];
+};
+
+export type PedidoEnviadoExpress = {
+  order_id: string;
+  order_code: string | null;
+  order_number: number | null;
+  created_at: string;
+  total: number;
+  branch_name: string;
+  items: PedidoEnviadoExpressItem[];
+};
+
 export type UsuarioExpressAdmin = {
   id: string;
   usuario: string;
@@ -161,6 +179,14 @@ export async function crearOrdenPedidosExpress(params: {
   } as never);
   if (error) throwRpcError(error, "No se pudo crear el pedido.");
   return data as OrdenExpressCreada;
+}
+
+export async function listarPedidosEnviadosExpress(tokenSeguro: string): Promise<PedidoEnviadoExpress[]> {
+  const { data, error } = await supabase.rpc("listar_pedidos_enviados_express" as never, {
+    p_token_seguro: tokenSeguro,
+  } as never);
+  if (error) throwRpcError(error, "No se pudieron cargar los pedidos enviados.");
+  return (data ?? []) as PedidoEnviadoExpress[];
 }
 
 export async function adminListarUsuariosExpress(): Promise<UsuarioExpressAdmin[]> {
