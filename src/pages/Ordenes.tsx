@@ -68,7 +68,7 @@ import {
 } from "@/lib/inventarioMenuData";
 import { formatearMensajeStockInventario, productoBloqueadoPorStockInventario, stockVisibleParaOrden } from "@/lib/inventarioProductos";
 import { formatTableNameLabel, getOrderMesaHeaderNumber, getOrderRef } from "@/lib/orderPresentation";
-import { getDispatchedEditQuantity, getOrderStatusLabel, isDispatchFirstOrder, isExtraOrder as orderIsExtra, isOrderItemEditableInDispatchFirstEditMode, isOrderItemFullyDispatched, isSpecialOrderExplicitZeroTotal, parseSpecialTotalManualInput, resolveInDispatchStagingQuantities } from "@/lib/orderFlow";
+import { getDispatchedEditQuantity, getOrderStatusLabel, isDispatchFirstOrder, isExtraOrder as orderIsExtra, isOrderItemEditableInDispatchFirstEditMode, isOrderItemFullyDispatched, isSpecialOrderExplicitZeroTotal, parseSpecialTotalManualInput, resolveInDispatchStagingQuantities, sumProductLinesForSpecialManual } from "@/lib/orderFlow";
 import {
   collectDispatchedCancellationSelections,
   computeKitchenSendMoneyDeltaForSend,
@@ -5366,6 +5366,14 @@ const OrdenesContent = () => {
           shouldCalculateBulkIncludedByAmount ? buildBulkIncludedItemNote(unitPrice, quantity) : null
         )}
         onConfirm={(data) => {
+          if (data.price_edited && order.is_special && order.special_group_total == null) {
+            const base = (fromEditar || useKitchenStaging) ? stagedItems : (order.items ?? []);
+            const nextTotal = sumProductLinesForSpecialManual(base, {
+              quantity: data.quantity,
+              unit_price: data.unit_price,
+            });
+            handleSpecialTotalInputChange(nextTotal.toFixed(2));
+          }
           const selectedModifierIds = isTrayOrder && effectiveTrayType === "A" ? [] : data.modifier_ids;
           const modifierDescriptionById = new Map(
             selectedProductModifiers.map((modifier) => [modifier.id, modifier.description]),

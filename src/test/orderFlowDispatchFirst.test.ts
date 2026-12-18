@@ -9,7 +9,24 @@ import {
   orderBlocksCollectForUnsentDrafts,
   redistributeGroupedItemQuantities,
   resolveInDispatchStagingQuantities,
+  specialUnitPriceWasEdited,
+  sumProductLinesForSpecialManual,
 } from "@/lib/orderFlow";
+
+describe("total manual al cambiar precio en orden especial", () => {
+  it("detecta solo un precio distinto al de catálogo", () => {
+    expect(specialUnitPriceWasEdited(2.5, 1)).toBe(true);
+    expect(specialUnitPriceWasEdited(2.5, 2.5)).toBe(false);
+    expect(specialUnitPriceWasEdited(2.5, 2.50)).toBe(false);
+  });
+
+  it("suma las líneas ya en la orden y el producto recién agregado", () => {
+    expect(sumProductLinesForSpecialManual(
+      [{ quantity: 1, total: 2.5 }, { quantity: 0, total: 9 }],
+      { quantity: 2, unit_price: 1 },
+    )).toBe(4.5);
+  });
+});
 
 describe("isPureTakeoutOrder", () => {
   it("identifies para llevar without bandeja or especial", () => {

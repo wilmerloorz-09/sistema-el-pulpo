@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Check, ImageIcon, Loader2, Minus, Plus, ShoppingBag } from "lucide-react";
+import { specialUnitPriceWasEdited } from "@/lib/orderFlow";
 import { parseDecimalInput, parseIntegerInput, sanitizeDecimalInput, sanitizeIntegerInput } from "@/lib/numericInput";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +47,8 @@ interface Props {
     quantity: number;
     modifier_ids: string[];
     item_note?: string | null;
+    /** Orden especial: el usuario cambió el precio de catálogo en este agregado. */
+    price_edited?: boolean;
   }) => void;
   adding?: boolean;
   priceModeOverride?: "FIXED" | "MANUAL";
@@ -232,6 +235,11 @@ const AddItemDialog = ({
       quantity: effectiveQuantity,
       modifier_ids: selectedMods,
       item_note: buildItemNote?.(dialogContext) ?? null,
+      price_edited: Boolean(
+        isSpecial
+        && specialPriceEditing
+        && specialUnitPriceWasEdited(catalogUnitPrice, price),
+      ),
     });
 
     setQuantity(1);

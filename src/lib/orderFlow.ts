@@ -369,6 +369,48 @@ export function isSpecialOrderExplicitZeroTotal(order: {
   return Number(order.special_total_manual) === 0;
 }
 
+/** Precio escrito al agregar en orden especial, distinto del precio de catálogo. */
+export function specialUnitPriceWasEdited(
+  catalogUnitPrice: number | null | undefined,
+  enteredUnitPrice: number,
+): boolean {
+  const catalogCents = Math.round(Number(catalogUnitPrice ?? 0) * 100);
+  const enteredCents = Math.round(Number(enteredUnitPrice) * 100);
+  if (!Number.isFinite(catalogCents) || !Number.isFinite(enteredCents)) return false;
+  return catalogCents !== enteredCents;
+}
+
+function productLineAmount(item: {
+  quantity?: number | null;
+  unit_price?: number | null;
+  total?: number | null;
+  tray_container_cost?: number | null;
+}): number {
+  const qty = Math.max(0, Number(item.quantity ?? 0));
+  if (qty <= 0) return 0;
+  const stored = Number(item.total);
+  if (Number.isFinite(stored)) return stored;
+  return qty * Number(item.unit_price ?? 0) + Number(item.tray_container_cost ?? 0);
+}
+
+/** Suma de líneas para autocompletar Total Manual al agregar con precio editado. */
+export function sumProductLinesForSpecialManual(
+  existing: Array<{
+    quantity?: number | null;
+    unit_price?: number | null;
+    total?: number | null;
+    tray_container_cost?: number | null;
+  }>,
+  added?: {
+    quantity?: number | null;
+    unit_price?: number | null;
+    tray_container_cost?: number | null;
+  },
+): number {
+  const lines = added ? [...existing, added] : existing;
+  return Math.round(lines.reduce((sum, item) => sum + productLineAmount(item), 0) * 100) / 100;
+}
+
 /** Parsea Total Manual. Vacío → null; "0" / "0.00" → 0 (cero explícito). */
 export function parseSpecialTotalManualInput(value: string): number | null {
   const rawValue = value.trim().replace(",", ".");
