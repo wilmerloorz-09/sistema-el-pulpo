@@ -487,6 +487,15 @@ function dispatchCardHasWork(card: DispatchOrder): boolean {
   return card.items.some((it) => it.quantity_dispatchable > 0);
 }
 
+function isDispatchFirstQueueStatus(status: string | null | undefined): boolean {
+  return (
+    status === "SENT_TO_KITCHEN"
+    || status === "READY"
+    || status === "PAID"
+    || status === "KITCHEN_DISPATCHED"
+  );
+}
+
 function groupItemsIntoDispatchCards(
   order: any,
   items: any[],
@@ -810,7 +819,7 @@ export function useDispatchOrders(scope: DispatchView, options: UseDispatchOrder
               if (String(o.notes ?? "").includes("VOID_SUCCESSOR_ORDER:")) return false;
               const isDispatchFirst = isDispatchFirstOrder(o, workflowMode);
               if (isDispatchFirst) {
-                return o.status === "SENT_TO_KITCHEN" || o.status === "READY" || o.status === "PAID";
+                return isDispatchFirstQueueStatus(o.status);
               }
               const hasAnyPay = ordersWithAnyPayment.has(o.id);
               const hasActivePay = ordersWithActivePayment.has(o.id);
@@ -964,7 +973,7 @@ export function useDispatchOrders(scope: DispatchView, options: UseDispatchOrder
           select: "id, order_number, order_code, order_type, is_special, is_tray_order, special_total_manual, special_group_total, special_origin_table_id, table_name_snapshot, created_by, table_id, split_id, status, created_at, updated_at, sent_to_kitchen_at, ready_at, dispatched_at, paid_at, cancelled_at, locked_for_editing, notes, cash_shift_id",
           branchId: activeBranchId,
           filters: [
-            { column: "status", op: "in", value: ["PAID", "READY", "SENT_TO_KITCHEN"] },
+            { column: "status", op: "in", value: ["PAID", "READY", "SENT_TO_KITCHEN", "KITCHEN_DISPATCHED"] },
             { column: "cash_shift_id", op: "eq", value: openShift.id },
           ],
           orderBy: { column: "updated_at", ascending: true },
@@ -1003,7 +1012,7 @@ export function useDispatchOrders(scope: DispatchView, options: UseDispatchOrder
         const isDispatchFirst = isDispatchFirstOrder(o, workflowMode);
 
         if (isDispatchFirst) {
-          return o.status === "SENT_TO_KITCHEN" || o.status === "READY" || o.status === "PAID";
+          return isDispatchFirstQueueStatus(o.status);
         }
         const hasAnyPay = ordersWithAnyPayment.has(o.id);
         const hasActivePay = ordersWithActivePayment.has(o.id);

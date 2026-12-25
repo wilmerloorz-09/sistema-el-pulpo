@@ -545,7 +545,7 @@ export async function fetchSiblingOrders(
       const itemCount = Array.isArray(sibling.order_items) ? sibling.order_items.length : 0;
       if (itemCount > 0) return true;
       if (keepOrderId && sibling.id === keepOrderId) return true;
-      if (Boolean(sibling.is_special)) return true;
+      if (sibling.is_special) return true;
       if (String(sibling.status ?? "") !== "DRAFT") return true;
       return false;
     })

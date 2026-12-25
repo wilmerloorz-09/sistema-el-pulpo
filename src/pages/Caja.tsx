@@ -146,7 +146,7 @@ const Caja = () => {
   /** Admin/supervisor sin caja asignada ni apertura propia: ve Recaudar, no cobra. */
   const isAdminCajaConsult =
     (isBranchAdmin || Boolean(shiftGateQuery.data?.isSupervisor))
-    && !Boolean(shiftGateQuery.data?.assignedCanUseCaja)
+    && !shiftGateQuery.data?.assignedCanUseCaja
     && (shiftGateQuery.data?.cajaStatus ?? "UNOPENED") !== "OPEN";
 
   const {
