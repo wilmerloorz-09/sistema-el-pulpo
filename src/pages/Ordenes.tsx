@@ -9,6 +9,7 @@ import {
   fetchExtraSiblingOrders,
   applyKitchenPendingItemChanges,
   getOrderQueryKey,
+  missingExpectedOrderItemIds,
   isTemporaryOrderItemId,
   persistOrderItemLineQuantity,
   seedDineInDraftOrderCache,
@@ -1145,7 +1146,8 @@ const OrdenesContent = () => {
 
   const payableOrder: PayableOrder | null = useMemo(() => {
     if (!order) return null;
-    const realTotal = orderItems.reduce((sum, item) => sum + item.total, 0);
+    const payableItems = orderItems.filter((item) => item.status !== "DRAFT");
+    const realTotal = payableItems.reduce((sum, item) => sum + item.total, 0);
     return {
       id: order.id,
       order_number: order.order_number,
@@ -1166,7 +1168,7 @@ const OrdenesContent = () => {
       split_code: order.split_code,
       total: realTotal,
       ready_to_collect: true,
-      items: orderItems.map(item => ({
+      items: payableItems.map(item => ({
         id: item.id,
         product_id: item.product_id,
         menu_node_id: null,
@@ -3136,7 +3138,9 @@ const OrdenesContent = () => {
           }
 
           const dispatchedCancelIds = new Set(dispatchedCancels.map((row) => row.order_item_id));
-          const serverForApply = orderItems.filter((item) => !dispatchedCancelIds.has(item.id));
+          const latestBeforeApply = orderId ? await fetchOrderDetail(orderId) : null;
+          const serverItemsForApply = latestBeforeApply?.items ?? orderItems;
+          const serverForApply = serverItemsForApply.filter((item) => !dispatchedCancelIds.has(item.id));
           const stagedForApply = stagedItems.filter((item) => !dispatchedCancelIds.has(item.id));
           const applied = await applyKitchenPendingItemChanges(
             orderId!,
@@ -3207,56 +3211,20 @@ const OrdenesContent = () => {
           throw new Error("La orden no quedó con los productos enviados. El cobro no se abrió.");
         }
       } else if (orderId && useKitchenStaging) {
-        const current =
-          (qc.getQueryData(getOrderQueryKey(orderId)) as Order | undefined) ?? order;
-        if (current) {
-          const stagedById = new Map(stagedItems.map((item) => [item.id, item]));
-          const acceptedItems = stagedItems
-            .filter((item) => Math.max(0, Number(item.quantity ?? 0)) > 0)
-            .map((item) => {
-              const qty = Math.max(0, Number(item.quantity ?? 0));
-              const remaining = Math.min(qty, Math.max(0, Number(item.quantity_remaining ?? 0)));
-              const dispatched = Math.max(0, qty - remaining);
-              return {
-                ...item,
-                quantity: qty,
-                quantity_remaining: remaining,
-                quantity_dispatched: dispatched,
-              };
-            });
-          const updated: Order = {
-            ...current,
-            items: acceptedItems.length > 0
-              ? acceptedItems.map((staged) => {
-                  const prev = stagedById.get(staged.id);
-                  return {
-                    ...(current.items.find((item) => item.id === staged.id) ?? staged),
-                    ...staged,
-                    total: staged.total ?? prev?.total,
-                    status: staged.status ?? prev?.status,
-                  };
-                }) as Order["items"]
-              : current.items
-                  .map((item) => {
-                    const staged = stagedById.get(item.id);
-                    if (!staged) return null;
-                    if (Math.max(0, Number(staged.quantity ?? 0)) <= 0) return null;
-                    return {
-                      ...item,
-                      quantity: staged.quantity,
-                      unit_price: staged.unit_price,
-                      total: staged.total ?? item.total,
-                      status: staged.status ?? item.status,
-                      quantity_dispatched: staged.quantity_dispatched ?? item.quantity_dispatched,
-                      quantity_remaining: staged.quantity_remaining ?? item.quantity_remaining,
-                    };
-                  })
-                  .filter((item): item is NonNullable<typeof item> => item != null),
-          };
-          qc.setQueryData(getOrderQueryKey(orderId), updated);
-          freshOrder = updated;
-          void qc.invalidateQueries({ queryKey: getOrderQueryKey(orderId) });
+        const reread = await fetchOrderDetail(orderId);
+        if (!reread) {
+          throw new Error("No se pudo releer la orden después de enviar.");
         }
+        qc.setQueryData(getOrderQueryKey(orderId), reread);
+        freshOrder = reread;
+      }
+
+      const expectedItems = (useKitchenStaging ? stagedItems : orderItems).filter(
+        (item) => Math.max(0, Number(item.quantity ?? 0)) > 0,
+      );
+      const missingExpected = missingExpectedOrderItemIds(expectedItems, freshOrder?.items ?? []);
+      if (missingExpected.length > 0) {
+        throw new Error("La orden no conservó todos los productos enviados. El cobro no se abrió.");
       }
 
       if (useKitchenStaging && orderId) {

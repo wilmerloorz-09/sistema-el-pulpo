@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { missingSubmittedDraftIds } from "@/hooks/useOrder";
+import {
+  missingExpectedOrderItemIds,
+  missingSubmittedDraftIds,
+  shouldKeepNewerOrderCache,
+} from "@/hooks/useOrder";
 import {
   HUB_MIN_REFETCH_GAP_MS,
   payableGapRetryDelayMs,
 } from "@/lib/queryEgress";
 import { qk } from "@/lib/queryKeys";
 
-describe("Envío de para llevar conserva el producto agregado", () => {
+describe("Envío de cualquier orden conserva el producto agregado", () => {
   it("detecta el borrador que no quedó enviado", () => {
     expect(
       missingSubmittedDraftIds(
@@ -46,5 +50,22 @@ describe("Envío de para llevar conserva el producto agregado", () => {
         now,
       }),
     ).toBe(0);
+  });
+
+  it("conserva la orden recién enviada si una lectura vieja termina después", () => {
+    expect(shouldKeepNewerOrderCache(1_000, 1_500)).toBe(true);
+    expect(shouldKeepNewerOrderCache(1_000, 900)).toBe(false);
+  });
+
+  it("detecta el producto que no quedó en la orden de mesa, express o extra", () => {
+    expect(
+      missingExpectedOrderItemIds(
+        [
+          { id: "line-1", quantity: 4 },
+          { id: "line-2", quantity: 1 },
+        ],
+        [{ id: "line-1", quantity: 4, original_quantity: 4 }],
+      ),
+    ).toEqual(["line-2"]);
   });
 });

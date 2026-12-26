@@ -387,7 +387,42 @@ async function assertDraftsWereSubmitted(orderId: string, draftIds: string[]): P
   }
 }
 
+/** Si la caché se escribió después de empezar la lectura, esa lectura ya quedó vieja. */
+export function shouldKeepNewerOrderCache(
+  fetchStartedAt: number,
+  cacheUpdatedAt: number | undefined,
+): boolean {
+  return Boolean(cacheUpdatedAt && cacheUpdatedAt >= fetchStartedAt);
+}
+
+/** Líneas que el usuario ya tenía en pantalla y el servidor debe conservar después de Enviar. */
+export function missingExpectedOrderItemIds(
+  expected: Array<{ id: string; quantity?: number | null }>,
+  actual: Array<{
+    id: string;
+    quantity?: number | null;
+    quantity_ordered?: number | null;
+    original_quantity?: number | null;
+  }>,
+): string[] {
+  const actualById = new Map(actual.map((item) => [String(item.id), item]));
+  return expected
+    .filter((item) => Math.max(0, Number(item.quantity ?? 0)) > 0 && !String(item.id).startsWith("temp-"))
+    .filter((item) => {
+      const row = actualById.get(String(item.id));
+      if (!row) return true;
+      const actualQty = Math.max(
+        Math.max(0, Number(row.quantity ?? 0)),
+        Math.max(0, Number(row.quantity_ordered ?? 0)),
+        Math.max(0, Number(row.original_quantity ?? 0)),
+      );
+      return actualQty + 1e-9 < Math.max(0, Number(item.quantity ?? 0));
+    })
+    .map((item) => String(item.id));
+}
+
 async function refreshOrderAfterSend(qc: QueryClient, orderId: string): Promise<Order> {
+  await qc.cancelQueries({ queryKey: getOrderQueryKey(orderId) });
   const fresh = await fetchOrderDetail(orderId);
   if (!fresh) {
     throw new Error("No se pudo releer la orden después de enviar.");
@@ -925,6 +960,9 @@ async function fetchOrderDetailInternal(orderId: string): Promise<Order | null> 
       p_order_id: orderId,
     }), 4000, "estado operacional"),
   ]);
+  if (snapshotResult.error) {
+    throw snapshotResult.error;
+  }
   console.log(`[PERF] Promise.all principal tomo: ${Date.now() - startMain}ms`);
 
   /** La pantalla de ordenes ya carga hermanos con `table-orders`; evitar segunda llamada aqui. */
@@ -956,7 +994,7 @@ async function fetchOrderDetailInternal(orderId: string): Promise<Order | null> 
         select: "id, payment_id, order_item_id, quantity_paid",
         filters: [{ column: "order_item_id", op: "in", value: itemIds }],
       }),
-      dbSelect<any>("order_item_modifiers", {
+      dbSelectStrict<any>("order_item_modifiers", {
         select: "id, modifier_id, order_item_id, modifiers(description)",
         filters: [{ column: "order_item_id", op: "in", value: itemIds }],
       }),
@@ -1171,11 +1209,21 @@ export function useOrder(orderId: string | null) {
     queryKey: getOrderQueryKey(orderId),
     queryFn: async () => {
       if (!orderId) return null;
+      const fetchStartedAt = Date.now();
       const fresh = await fetchOrderDetail(orderId);
+      const cacheUpdatedAt = qc.getQueryState(getOrderQueryKey(orderId))?.dataUpdatedAt;
+      const cached = qc.getQueryData(getOrderQueryKey(orderId)) as Order | undefined;
+      // Una lectura que empezó antes del envío no puede devolver la orden al total anterior.
+      if (
+        cached
+        && cached.id === orderId
+        && shouldKeepNewerOrderCache(fetchStartedAt, cacheUpdatedAt)
+      ) {
+        return cached;
+      }
       if (fresh) return fresh;
       // Si el refetch falla o llega vacío, conservar caché (TAKEOUT/especial incluido).
       // Evita order=null intermitente que tumba Ordenes por mismatch de hooks.
-      const cached = qc.getQueryData(getOrderQueryKey(orderId)) as Order | undefined;
       if (cached && cached.id === orderId) {
         return cached;
       }
