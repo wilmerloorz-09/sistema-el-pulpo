@@ -3181,9 +3181,30 @@ const OrdenesContent = () => {
           : sendToKitchen.mutateAsync(specialTotalForSubmit));
 
         if (orderId) {
-          freshOrder =
-            (qc.getQueryData(getOrderQueryKey(orderId)) as Order | undefined)
-            ?? freshOrder;
+          const reread = await fetchOrderDetail(orderId);
+          if (reread) {
+            qc.setQueryData(getOrderQueryKey(orderId), reread);
+            freshOrder = reread;
+          } else {
+            freshOrder =
+              (qc.getQueryData(getOrderQueryKey(orderId)) as Order | undefined)
+              ?? freshOrder;
+          }
+        }
+
+        const unsentAfterSend = (freshOrder?.items ?? []).some(
+          (item) => item.status === "DRAFT" && Math.max(0, Number(item.quantity ?? 0)) > 0,
+        );
+        if (unsentAfterSend) {
+          throw new Error("Quedaron productos sin enviar. El cobro no se abrió.");
+        }
+
+        const sentQty = (freshOrder?.items ?? []).reduce(
+          (sum, item) => sum + Math.max(0, Number(item.quantity ?? 0)),
+          0,
+        );
+        if (sentQty <= 0) {
+          throw new Error("La orden no quedó con los productos enviados. El cobro no se abrió.");
         }
       } else if (orderId && useKitchenStaging) {
         const current =

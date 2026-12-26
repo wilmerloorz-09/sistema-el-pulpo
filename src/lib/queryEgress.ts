@@ -469,6 +469,53 @@ function mergeConsumerNeeds(hub: BranchRealtimeHub) {
   return { includePayments, includeShiftGate, shiftId, keys, debounceMs };
 }
 
+const payableGapRetryTimers = new Map<string, number>();
+
+/** Si Recaudar saltó el refresco por el gap, lo reintenta al cumplirse. Sin esto el cobro se queda con el monto anterior. */
+export function payableGapRetryDelayMs(params: {
+  source: HubInvalidateSource;
+  queryKey: QueryKey;
+  updatedAt: number;
+  now?: number;
+}): number {
+  if (!params.updatedAt) return 0;
+  if (hubShouldInvalidateQuery(params)) return 0;
+  const now = params.now ?? Date.now();
+  const gapMs = hubMinRefetchGapMs(params.source, params.queryKey);
+  return Math.max(0, gapMs - (now - params.updatedAt));
+}
+
+function schedulePayableGapRetry(
+  hub: BranchRealtimeHub,
+  key: QueryKey,
+  source: HubInvalidateSource,
+) {
+  if (!isPayableOrdersQueryKey(key)) return;
+  const queries = hub.queryClient.getQueryCache().findAll({ queryKey: key, type: "active" });
+  const now = Date.now();
+  let waitMs = 0;
+  for (const query of queries) {
+    waitMs = Math.max(
+      waitMs,
+      payableGapRetryDelayMs({
+        source,
+        queryKey: key,
+        updatedAt: query.state.dataUpdatedAt,
+        now,
+      }),
+    );
+  }
+  if (waitMs <= 0) return;
+
+  const stamp = `${hub.branchId}:${JSON.stringify(key)}`;
+  if (payableGapRetryTimers.has(stamp)) return;
+  const timer = window.setTimeout(() => {
+    payableGapRetryTimers.delete(stamp);
+    void hub.queryClient.invalidateQueries({ queryKey: key, refetchType: "active" });
+  }, waitMs + 25);
+  payableGapRetryTimers.set(stamp, timer);
+}
+
 function hubInvalidateKey(
   hub: BranchRealtimeHub,
   key: QueryKey,
@@ -479,6 +526,7 @@ function hubInvalidateKey(
   if (seen.has(stamp)) return;
   seen.add(stamp);
   const now = Date.now();
+  schedulePayableGapRetry(hub, key, source);
   void hub.queryClient.invalidateQueries({
     queryKey: key,
     refetchType: "active",

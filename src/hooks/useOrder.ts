@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { dbSelect, dbUpdate, supabase } from "@/services/DatabaseService";
+import { dbSelect, dbSelectStrict, dbUpdate, supabase } from "@/services/DatabaseService";
 import { toast } from "sonner";
 import type { Database } from "@/integrations/supabase/types";
 import { formatearMensajeStockInventario } from "@/lib/inventarioProductos";
@@ -332,22 +332,68 @@ async function orderHasDraftItemsToSubmit(
 ): Promise<{ hasDrafts: boolean; hadSentItems: boolean }> {
   const cachedItems = cached?.items ?? [];
   const hadSentItems = cachedItems.some((item) => item.status !== "DRAFT");
-  const cachedHasDrafts = cachedItems.some(
-    (item) => item.status === "DRAFT" && Number(item.quantity ?? 0) > 0,
-  );
-  if (cachedHasDrafts) {
-    return { hasDrafts: true, hadSentItems };
-  }
+  // La cache puede ir atrasada: Enviar decide con la lectura del servidor.
+  const draftIds = await readDraftItemIds(orderId);
+  return { hasDrafts: draftIds.length > 0, hadSentItems };
+}
 
-  const rawDrafts = await dbSelect<{ id: string; quantity: number }>("order_items", {
-    select: "id, quantity",
+type OrderItemSendRow = {
+  id: string;
+  quantity?: number | null;
+  status?: string | null;
+};
+
+/** IDs de borrador que el envío debe dejar como enviados. Si falta uno, el total no puede volver al monto anterior. */
+export function missingSubmittedDraftIds(
+  draftIds: string[],
+  itemsAfter: OrderItemSendRow[],
+): string[] {
+  const byId = new Map(itemsAfter.map((item) => [String(item.id), item]));
+  return draftIds.filter((id) => {
+    const row = byId.get(id);
+    if (!row) return true;
+    if (String(row.status ?? "") === "DRAFT") return true;
+    return Math.max(0, Number(row.quantity ?? 0)) <= 0;
+  });
+}
+
+async function readDraftItemIds(orderId: string): Promise<string[]> {
+  const rows = await dbSelectStrict<OrderItemSendRow>("order_items", {
+    select: "id, quantity, status",
     filters: [
       { column: "order_id", op: "eq", value: orderId },
       { column: "status", op: "eq", value: "DRAFT" },
     ],
   });
-  const hasDrafts = (rawDrafts ?? []).some((item) => Number(item.quantity ?? 0) > 0);
-  return { hasDrafts, hadSentItems };
+  return (rows ?? [])
+    .filter((row) => Math.max(0, Number(row.quantity ?? 0)) > 0)
+    .map((row) => String(row.id));
+}
+
+async function assertDraftsWereSubmitted(orderId: string, draftIds: string[]): Promise<void> {
+  const rows = await dbSelectStrict<OrderItemSendRow>("order_items", {
+    select: "id, quantity, status",
+    filters: [{ column: "order_id", op: "eq", value: orderId }],
+  });
+  const missing = missingSubmittedDraftIds(draftIds, rows ?? []);
+  if (missing.length > 0) {
+    throw new Error("El producto agregado no quedó enviado. Revisa la orden e intenta de nuevo.");
+  }
+  const leftoverDraft = (rows ?? []).some(
+    (row) => String(row.status ?? "") === "DRAFT" && Math.max(0, Number(row.quantity ?? 0)) > 0,
+  );
+  if (leftoverDraft) {
+    throw new Error("Quedaron productos sin enviar. Intenta de nuevo.");
+  }
+}
+
+async function refreshOrderAfterSend(qc: QueryClient, orderId: string): Promise<Order> {
+  const fresh = await fetchOrderDetail(orderId);
+  if (!fresh) {
+    throw new Error("No se pudo releer la orden después de enviar.");
+  }
+  qc.setQueryData(getOrderQueryKey(orderId), fresh);
+  return fresh;
 }
 
 /** Cache de borrador de mesa (optimista o recien creado) para mostrar UI sin esperar al servidor. */
@@ -842,7 +888,7 @@ async function fetchOrderDetailInternal(orderId: string): Promise<Order | null> 
   const startTotal = Date.now();
   
   const startOrders = Date.now();
-  const orders = await dbSelect<any>("orders", {
+  const orders = await dbSelectStrict<any>("orders", {
     select: "id, order_number, order_code, status, order_type, menu_scope, is_special, is_tray_order, special_total_manual, special_group_total, special_reason, special_marked_at, branch_id, table_id, table_order_position, split_id, created_by, creado_por_usuario_express_nombre, created_at, sent_to_kitchen_at, ready_at, dispatched_at, paid_at, cancelled_at, cancel_requested_at, table_name_snapshot, special_origin_table_id, cash_shift_id",
     filters: [{ column: "id", op: "eq", value: orderId }]
   });
@@ -870,7 +916,7 @@ async function fetchOrderDetailInternal(orderId: string): Promise<Order | null> 
     order.split_id
       ? withCallTimeout(dbSelect("table_splits", { select: "split_code", filters: [{ column: "id", op: "eq", value: order.split_id }] }), 4000, "divisiones de mesa")
       : Promise.resolve([]),
-    withCallTimeout(dbSelect<any>("order_items", {
+    withCallTimeout(dbSelectStrict<any>("order_items", {
       select: "id, product_id, description_snapshot, item_note, quantity, unit_price, total, status, paid_at, tray_item_type, tray_container_cost, cantidad_especial",
       filters: [{ column: "order_id", op: "eq", value: orderId }],
       orderBy: { column: "created_at" },
@@ -906,7 +952,7 @@ async function fetchOrderDetailInternal(orderId: string): Promise<Order | null> 
   if (itemIds.length > 0) {
     const startItemsDetails = Date.now();
     const [paymentItems, mods] = await Promise.all([
-      dbSelect<any>("payment_items", {
+      dbSelectStrict<any>("payment_items", {
         select: "id, payment_id, order_item_id, quantity_paid",
         filters: [{ column: "order_item_id", op: "in", value: itemIds }],
       }),
@@ -1307,14 +1353,22 @@ export function useOrder(orderId: string | null) {
         throw new Error("El item aun se esta guardando. Espera un momento e intenta de nuevo.");
       }
 
-      const order = qc.getQueryData(getOrderQueryKey(orderId)) as Order | undefined;
-      const item = order?.items.find((row) => row.id === itemId);
+      // La cache ya trae la cantidad nueva por el cambio optimista. El aumento
+      // tiene que compararse con la cantidad guardada, no con la de pantalla.
+      const rows = await dbSelectStrict<{ id: string; quantity: number; status: string }>("order_items", {
+        select: "id, quantity, status",
+        filters: [{ column: "id", op: "eq", value: itemId }],
+      });
+      const current = rows[0];
+      if (!current) {
+        throw new Error("Item no encontrado.");
+      }
       await persistOrderItemLineQuantity(
         itemId,
         quantity,
         unit_price,
-        item?.quantity,
-        item?.status,
+        Number(current.quantity ?? 0),
+        current.status,
       );
     },
     onMutate: async ({ itemId, quantity, unit_price }) => {
@@ -1362,8 +1416,10 @@ export function useOrder(orderId: string | null) {
         (qc.getQueryData(getOrderQueryKey(orderId)) as Order | undefined)
         ?? query.data
         ?? null;
-      const { hasDrafts, hadSentItems } = await orderHasDraftItemsToSubmit(orderId, cached);
-      if (!hasDrafts) {
+      await qc.cancelQueries({ queryKey: getOrderQueryKey(orderId) });
+      const draftIds = await readDraftItemIds(orderId);
+      const { hadSentItems } = await orderHasDraftItemsToSubmit(orderId, cached);
+      if (draftIds.length === 0) {
         throw new Error("No hay productos pendientes por enviar");
       }
 
@@ -1383,20 +1439,20 @@ export function useOrder(orderId: string | null) {
       const { data, error } = await supabase.rpc("submit_order_draft_items" as any, rpcArgs);
       if (error) throw error;
 
+      await assertDraftsWereSubmitted(orderId, draftIds);
+      const fresh = await refreshOrderAfterSend(qc, orderId);
+
       const row = Array.isArray(data) ? data[0] : null;
       return {
         row: row as { order_status?: string; order_id?: string; submitted_item_count?: number } | null,
         hadSentItems,
-        orderBefore: cached,
+        fresh,
       };
     },
-    onSuccess: ({ row, hadSentItems, orderBefore }) => {
-      const order = orderBefore ?? query.data;
-      if (order && orderId) {
-        qc.setQueryData(
-          getOrderQueryKey(orderId),
-          applyOptimisticKitchenSubmit(order, row?.order_status ?? null),
-        );
+    onSuccess: ({ row, fresh }) => {
+      const order = fresh ?? query.data;
+      if (fresh && orderId) {
+        qc.setQueryData(getOrderQueryKey(orderId), fresh);
       }
 
       invalidateOrderOperationalCaches(qc, {
@@ -1416,7 +1472,10 @@ export function useOrder(orderId: string | null) {
         return;
       }
     },
-    onError: (err: any) => toast.error(formatearMensajeStockInventario(err.message)),
+    onError: (err: any) => {
+      toast.error(formatearMensajeStockInventario(err.message));
+      if (orderId) void qc.invalidateQueries({ queryKey: getOrderQueryKey(orderId) });
+    },
   });
 
   const sendToDispatch = useMutation({
@@ -1434,14 +1493,16 @@ export function useOrder(orderId: string | null) {
         throw new Error("Solo las ordenes Express pueden enviarse a despacho desde aqui");
       }
 
-      const { hasDrafts, hadSentItems } = await orderHasDraftItemsToSubmit(orderId, cached);
-      if (!hasDrafts) {
+      await qc.cancelQueries({ queryKey: getOrderQueryKey(orderId) });
+      const draftIds = await readDraftItemIds(orderId);
+      const { hadSentItems } = await orderHasDraftItemsToSubmit(orderId, cached);
+      if (draftIds.length === 0) {
         throw new Error("No hay productos pendientes por enviar");
       }
 
       // Si no habia cache, confirmar tipo Express con lectura minima.
       if (!cached) {
-        const rows = await dbSelect<{ order_type: string }>("orders", {
+        const rows = await dbSelectStrict<{ order_type: string }>("orders", {
           select: "order_type",
           filters: [{ column: "id", op: "eq", value: orderId }],
         });
@@ -1455,18 +1516,18 @@ export function useOrder(orderId: string | null) {
       });
       if (error) throw error;
 
+      await assertDraftsWereSubmitted(orderId, draftIds);
+      const fresh = await refreshOrderAfterSend(qc, orderId);
+
       return {
         hadSentItems,
-        orderBefore: cached,
+        fresh,
       };
     },
-    onSuccess: ({ hadSentItems, orderBefore }) => {
-      const order = orderBefore ?? query.data;
-      if (order && orderId) {
-        qc.setQueryData(
-          getOrderQueryKey(orderId),
-          applyOptimisticKitchenSubmit(order, "SENT_TO_KITCHEN"),
-        );
+    onSuccess: ({ fresh }) => {
+      const order = fresh ?? query.data;
+      if (fresh && orderId) {
+        qc.setQueryData(getOrderQueryKey(orderId), fresh);
       }
 
       invalidateOrderOperationalCaches(qc, {
@@ -1481,7 +1542,10 @@ export function useOrder(orderId: string | null) {
       void qc.refetchQueries({ queryKey: ["dispatch-orders"], type: "active" });
       void qc.refetchQueries({ queryKey: ["servir-orders"], type: "active" });
     },
-    onError: (err: any) => toast.error(formatearMensajeStockInventario(err.message)),
+    onError: (err: any) => {
+      toast.error(formatearMensajeStockInventario(err.message));
+      if (orderId) void qc.invalidateQueries({ queryKey: getOrderQueryKey(orderId) });
+    },
   });
 
   const moveToTable = useMutation({
