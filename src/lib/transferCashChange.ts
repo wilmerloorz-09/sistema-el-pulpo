@@ -1,4 +1,4 @@
-import { isCashPaymentMethodName } from "@/lib/paymentMethods";
+import { isCashPaymentMethodName, isTransferPaymentMethodName } from "@/lib/paymentMethods";
 import { isPaymentExcludedFromCashSummary } from "@/lib/paymentSummary";
 import { roundMoney } from "@/lib/paymentQuantity";
 
@@ -74,6 +74,34 @@ export function sumNonCashChangeFromCompletedPayments(
     }
   }
   return roundMoney(total);
+}
+
+/**
+ * Vuelto en efectivo que el servidor reintegra al anular una transferencia.
+ * Solo aplica cuando la anulación deja sin efecto el cobro completo.
+ */
+export function resolveTransferVoidChangeReturn<T extends { total: number }>(params: {
+  methodName: string | null | undefined;
+  changeLines: T[] | null | undefined;
+  selectedTotal: number;
+  pendingTotal: number;
+  hasPaymentItems: boolean;
+}): { lines: T[]; total: number } {
+  const empty = { lines: [] as T[], total: 0 };
+  if (!isTransferPaymentMethodName(String(params.methodName ?? ""))) return empty;
+  if (params.selectedTotal <= 0) return empty;
+  if (params.hasPaymentItems && params.pendingTotal > 0.009) return empty;
+  const lines = (params.changeLines ?? []).filter((line) => Number(line.total ?? 0) > 0);
+  const total = roundMoney(lines.reduce((sum, line) => sum + Number(line.total), 0));
+  return total > 0 ? { lines, total } : empty;
+}
+
+export const UNUSED_CASH_PAYMENT_MESSAGE =
+  "El total ya está cubierto sin efectivo. Limpia el efectivo para continuar.";
+
+/** Efectivo marcado cuando no queda saldo por cubrir con efectivo. */
+export function hasUnusedCashTender(cashTotal: number, appliedCash: number): boolean {
+  return cashTotal > 0.005 && appliedCash <= 0.005;
 }
 
 /** Cuadre: (físico − apertura) − efectivo cobrado + vuelto efectivo por no-efectivo. */

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   computeCashBalance,
+  hasUnusedCashTender,
+  resolveTransferVoidChangeReturn,
   sumNonCashChangeFromCompletedPayments,
   sumNonCashPaymentChangeOut,
 } from "@/lib/transferCashChange";
@@ -80,5 +82,35 @@ describe("computeCashBalance con vuelto por transferencia", () => {
       physicalDelta: 331,
       cashCollected: 331.25,
     })).toBe(-0.25);
+  });
+});
+
+describe("resolveTransferVoidChangeReturn", () => {
+  const changeLines = [{ total: 20 }, { total: 4.75 }];
+  const base = { methodName: "Transferencia", changeLines, selectedTotal: 3.25, pendingTotal: 0, hasPaymentItems: true };
+
+  it("reintegra el vuelto en una anulacion completa de transferencia", () => {
+    expect(resolveTransferVoidChangeReturn(base).total).toBe(24.75);
+  });
+
+  it("mantiene el vuelto en una anulacion parcial", () => {
+    expect(resolveTransferVoidChangeReturn({ ...base, pendingTotal: 1 }).total).toBe(0);
+  });
+
+  it("reintegra en pagos sin items porque el servidor los anula completos", () => {
+    expect(resolveTransferVoidChangeReturn({ ...base, pendingTotal: 1, hasPaymentItems: false }).total).toBe(24.75);
+  });
+
+  it("ignora pagos en efectivo y selecciones vacias", () => {
+    expect(resolveTransferVoidChangeReturn({ ...base, methodName: "Efectivo" }).total).toBe(0);
+    expect(resolveTransferVoidChangeReturn({ ...base, selectedTotal: 0 }).total).toBe(0);
+  });
+});
+
+describe("hasUnusedCashTender", () => {
+  it("detecta efectivo marcado cuando la transferencia cubre el total", () => {
+    expect(hasUnusedCashTender(3, 0)).toBe(true);
+    expect(hasUnusedCashTender(3, 2)).toBe(false);
+    expect(hasUnusedCashTender(0, 0)).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useBranch } from "@/contexts/BranchContext";
 import { generateUUID } from "@/lib/uuid";
 import { dedupePaymentMethods, isCashPaymentMethodName, isTransferPaymentMethodName } from "@/lib/paymentMethods";
+import { hasUnusedCashTender, UNUSED_CASH_PAYMENT_MESSAGE } from "@/lib/transferCashChange";
 import { computeLineTotalWithContainer, roundMoney } from "@/lib/paymentQuantity";
 import { buildMethodSummaryFromPayments } from "@/lib/paymentSummary";
 import { computeOperationalQuantities, computeUndispatchedQuantity, fetchOperationalMapsForOrders } from "@/lib/orderOperational";
@@ -547,6 +548,8 @@ export interface CompletedPayment {
   payment_opening_status: "abierta" | "cerrada" | "anulada" | null;
   cash_received_detail: CashMovementDetailLine[];
   cash_change_detail: CashMovementDetailLine[];
+  /** Vuelto en efectivo realmente descontado por este pago de transferencia. */
+  transfer_change_detail?: CashMovementDetailLine[];
   cash_refund_detail: CashMovementDetailLine[];
   /** Datos de transferencia (null si el pago no es por transferencia). */
   banco_id: string | null;
@@ -2603,7 +2606,7 @@ export function useCaja(params?: {
         filters: [{ column: "payment_id", op: "in", value: allPaymentsInRange.map((payment) => payment.id) }],
       });
       const voidRequestRows = await dbSelect<any>("payment_void_requests", {
-        select: "payment_id, cash_refund_detail, status",
+        select: "payment_id, cash_refund_detail, cash_change_return_detail, status",
         filters: [
           { column: "payment_id", op: "in", value: allPaymentsInRange.map((payment) => payment.id) },
           { column: "status", op: "eq", value: "executed" },
@@ -2688,8 +2691,21 @@ export function useCaja(params?: {
           cashReceivedDetailByPayment[row.payment_id] = compactDetailLines([...(cashReceivedDetailByPayment[row.payment_id] ?? []), line]);
         }
       }
+      const transferChangeDetailByPayment: Record<string, CashMovementDetailLine[]> = {};
+      for (const payment of allPaymentsInRange) {
+        if (!isTransferPaymentMethodName(methodsMap[payment.payment_method_id] ?? "")) continue;
+        transferChangeDetailByPayment[payment.id] = (cashChangeDetailByPayment[payment.id] ?? []).map((line) => ({ ...line }));
+      }
       const cashRefundDetailByPayment: Record<string, CashMovementDetailLine[]> = {};
       for (const row of voidRequestRows ?? []) {
+        if (row.payment_id && transferChangeDetailByPayment[row.payment_id] && Array.isArray(row.cash_change_return_detail)) {
+          cashReceivedDetailByPayment[row.payment_id] = subtractDetailLines(
+            cashReceivedDetailByPayment[row.payment_id] ?? [],
+            compactDetailLines(
+              row.cash_change_return_detail.map((entry: any) => buildDetailLine(String(entry?.denomination_id ?? ""), Number(entry?.qty ?? 0))),
+            ),
+          );
+        }
         if (!row.payment_id || !Array.isArray(row.cash_refund_detail)) continue;
         cashRefundDetailByPayment[row.payment_id] = compactDetailLines(
           row.cash_refund_detail.map((entry: any) => buildDetailLine(String(entry?.denomination_id ?? ""), Number(entry?.qty ?? 0))),
@@ -2864,6 +2880,7 @@ export function useCaja(params?: {
               payment_opening_status: paymentOpeningStatus,
               cash_received_detail: cashReceivedDetailByPayment[payment.id] ?? [],
               cash_change_detail: cashChangeDetailByPayment[payment.id] ?? [],
+              transfer_change_detail: transferChangeDetailByPayment[payment.id] ?? [],
               cash_refund_detail: cashRefundDetailByPayment[payment.id] ?? [],
               banco_id: payment.banco_id ?? null,
               banco_nombre: payment.banco_id ? (bancosMap[payment.banco_id] ?? null) : null,
@@ -2915,6 +2932,7 @@ export function useCaja(params?: {
             payment_opening_status: paymentOpeningStatus,
             cash_received_detail: cashReceivedDetailByPayment[payment.id] ?? [],
             cash_change_detail: cashChangeDetailByPayment[payment.id] ?? [],
+            transfer_change_detail: transferChangeDetailByPayment[payment.id] ?? [],
             cash_refund_detail: cashRefundDetailByPayment[payment.id] ?? [],
             banco_id: payment.banco_id ?? null,
             banco_nombre: payment.banco_id ? (bancosMap[payment.banco_id] ?? null) : null,
@@ -3074,6 +3092,15 @@ export function useCaja(params?: {
       );
       if (cashMethods.length > 1) throw new Error("Solo puede existir un pago en efectivo por cobro");
       const cashMethodId = cashMethods[0]?.id ?? null;
+      if (cashMethodId) {
+        const tenderedCash = tenderedSplits
+          .filter((split) => split.methodId === cashMethodId)
+          .reduce((sum, split) => sum + Number(split.amount), 0);
+        const appliedCash = paymentSplits
+          .filter((split) => split.methodId === cashMethodId)
+          .reduce((sum, split) => sum + Number(split.amount), 0);
+        if (hasUnusedCashTender(tenderedCash, appliedCash)) throw new Error(UNUSED_CASH_PAYMENT_MESSAGE);
+      }
       const effectiveCashReceivedDenoms = cashMethodId ? cashReceivedDenoms : [];
       /** Cambio puede existir con solo transferencia (sobrepago); antes se descartaba al no haber tramo efectivo. */
       const effectiveCashChangeDenoms = Array.isArray(cashChangeDenoms) ? cashChangeDenoms : [];
@@ -3412,7 +3439,7 @@ export function useCaja(params?: {
         await registerPaymentWithItemsCompat(paymentRows, paymentItemRows);
       }
 
-      const paymentIdForChangeOut = cashPaymentId ?? anchorPaymentId;
+      const paymentIdForChangeOut = cashPaymentId ?? transferPaymentId ?? anchorPaymentId;
       const cashMovementRows: CashMovementBatchRpcRow[] = [];
 
       if (cashPaymentId && effectiveCashReceivedDenoms.length > 0) {

@@ -10,6 +10,7 @@ import {
 } from "@/lib/payItemQtys";
 import { computeLineAmount, distributeProportionalAmounts, roundMoney } from "@/lib/paymentQuantity";
 import { isCashPaymentMethodName, isTransferPaymentMethodName } from "@/lib/paymentMethods";
+import { hasUnusedCashTender, UNUSED_CASH_PAYMENT_MESSAGE } from "@/lib/transferCashChange";
 import { isExtraOrder } from "@/lib/orderFlow";
 import { getOrderOriginLabel, getOrderRef } from "@/lib/orderPresentation";
 import { cn } from "@/lib/utils";
@@ -345,7 +346,8 @@ export default function PaymentDialogV2({
   const appliedTransfer = roundMoney(Math.min(transferAmount, netChargeTotal));
   const appliedCash = roundMoney(netChargeTotal - appliedTransfer);
 
-  const changeAmount = roundMoney(Math.max(0, totalDelivered - netChargeTotal));
+  const unusedCash = hasUnusedCashTender(cashTotal, appliedCash);
+  const changeAmount = roundMoney(Math.max(0, (unusedCash ? transferAmount : totalDelivered) - netChargeTotal));
 
   const changeDenomBreakdown = useMemo(() => {
     if (changeAmount <= 0.001) return [];
@@ -362,7 +364,7 @@ export default function PaymentDialogV2({
     for (const denomination of sorted) {
       if (remaining <= 0.001) break;
       const maxQty = Math.floor(remaining / denomination.value);
-      const available = denomination.qty_current + (receivedByDenom[denomination.denomination_id] || 0);
+      const available = denomination.qty_current + (unusedCash ? 0 : receivedByDenom[denomination.denomination_id] || 0);
       const qty = Math.min(maxQty, available);
       if (qty > 0) {
         result.push({
@@ -377,7 +379,7 @@ export default function PaymentDialogV2({
       }
     }
     return result;
-  }, [changeAmount, shiftDenoms, receivedByDenom]);
+  }, [changeAmount, shiftDenoms, receivedByDenom, unusedCash]);
 
   const changeGiven = roundMoney(changeDenomBreakdown.reduce((sum, d) => sum + d.qty * d.value, 0));
   const cannotMakeChange = changeAmount > 0 && Math.abs(changeGiven - changeAmount) > 0.001;
@@ -396,6 +398,7 @@ export default function PaymentDialogV2({
     if (appliedCash > 0.005 && cashTotal + 0.005 < appliedCash) {
       return "El monto recibido en efectivo es menor al valor aplicado en efectivo";
     }
+    if (unusedCash) return UNUSED_CASH_PAYMENT_MESSAGE;
     if (cannotMakeChange) return "No hay cambio exacto disponible en caja";
     return null;
   }, [
@@ -413,6 +416,7 @@ export default function PaymentDialogV2({
     saldoMethod,
     hasReceivedDenoms,
     cashTotal,
+    unusedCash,
     cannotMakeChange,
   ]);
 

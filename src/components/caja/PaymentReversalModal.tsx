@@ -15,6 +15,7 @@ import { buildVoidCashPlan, type VoidDenomLine } from "@/lib/voidCashPlan";
 import { cn } from "@/lib/utils";
 import { roundMoney } from "@/lib/paymentQuantity";
 import { isTransferPaymentMethodName } from "@/lib/paymentMethods";
+import { resolveTransferVoidChangeReturn } from "@/lib/transferCashChange";
 import { ArrowLeft, ArrowRight, Loader2, ReceiptText, RotateCcw } from "lucide-react";
 
 export interface ReversalPaymentData {
@@ -34,6 +35,7 @@ export interface ReversalPaymentData {
   requiresSupervisor?: boolean;
   cashReceivedDetail?: VoidDenomLine[];
   cashChangeDetail?: VoidDenomLine[];
+  transferChangeDetail?: VoidDenomLine[];
   items: {
     id: string;
     paymentEntryId: string;
@@ -200,11 +202,22 @@ export default function PaymentReversalModal({
     return buildVoidCashPlan({
       refundAmount: selectedTotal,
       paymentAmount: payment.amount,
-      receivedLines: payment.cashReceivedDetail ?? [],
+      receivedLines: isTransferPayment ? [] : payment.cashReceivedDetail ?? [],
       changeLines: payment.cashChangeDetail ?? [],
       shiftDenoms,
     });
-  }, [selectedTotal, refundUsesCash, payment, shiftDenoms]);
+  }, [selectedTotal, refundUsesCash, payment, shiftDenoms, isTransferPayment]);
+
+  const transferChangeReturn = useMemo(
+    () => resolveTransferVoidChangeReturn({
+      methodName: payment?.methodsSummary,
+      changeLines: payment?.transferChangeDetail,
+      selectedTotal,
+      pendingTotal,
+      hasPaymentItems: Boolean(payment?.items.some((item) => item.paymentEntryId !== payment.paymentId)),
+    }),
+    [payment, selectedTotal, pendingTotal],
+  );
 
   const refundBreakdown = voidCashPlan.cashOut;
   const changeReturnBreakdown = voidCashPlan.cashIn;
@@ -449,6 +462,33 @@ export default function PaymentReversalModal({
             </div>
           )}
 
+          {transferChangeReturn.total > 0 && (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
+              <p className="text-sm font-semibold text-foreground">
+                Se reintegrarán ${transferChangeReturn.total.toFixed(2)} de vuelto a la caja
+              </p>
+              <p className="mb-2 mt-0.5 text-[11px] text-emerald-900/70">
+                Si este vuelto se entregó al cliente, recupéralo antes de confirmar.
+              </p>
+              <div className="space-y-1">
+                {transferChangeReturn.lines.map((denomination) => (
+                  <div key={denomination.denomination_id} className="flex items-center justify-between gap-3 text-sm">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <DenominationVisual
+                        label={denomination.label}
+                        imageUrl={denomination.image_url}
+                        className="h-9 w-9 rounded-xl"
+                        iconClassName="h-4 w-4"
+                      />
+                      <span className="truncate text-foreground">{denomination.qty}x {denomination.label}</span>
+                    </div>
+                    <span className="font-medium text-foreground">${denomination.total.toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {refundUsesCash && Math.abs(refundDifference) >= 0.001 && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
               Falta cuadrar ${Math.abs(refundDifference).toFixed(2)} en denominaciones para completar la devolucion exacta.
@@ -619,13 +659,22 @@ export default function PaymentReversalModal({
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="CASH">En efectivo (sale de caja)</SelectItem>
-                            <SelectItem value="TRANSFER">Por transferencia (no afecta caja)</SelectItem>
+                            <SelectItem value="TRANSFER">
+                              {(payment.transferChangeDetail?.length ?? 0) > 0
+                                ? "Por transferencia (no descuenta efectivo)"
+                                : "Por transferencia (no afecta caja)"}
+                            </SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
                       {refundMethod === null && (
                         <p className="mt-2 text-xs font-medium text-amber-700">
                           Selecciona una forma de devolucion para continuar.
+                        </p>
+                      )}
+                      {transferChangeReturn.total > 0 && (
+                        <p className="mt-2 text-sm font-medium text-emerald-800">
+                          Se reintegrarán ${transferChangeReturn.total.toFixed(2)} de vuelto a la caja
                         </p>
                       )}
                     </div>

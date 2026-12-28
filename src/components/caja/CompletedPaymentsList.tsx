@@ -57,6 +57,7 @@ interface PaymentGroup {
   payment_opening_status: CompletedPayment["payment_opening_status"];
   cash_received_detail: CompletedPayment["cash_received_detail"];
   cash_change_detail: CompletedPayment["cash_change_detail"];
+  transfer_change_detail: CompletedPayment["transfer_change_detail"];
   cash_refund_detail: CompletedPayment["cash_refund_detail"];
   banco_id: string | null;
   banco_nombre: string | null;
@@ -359,6 +360,7 @@ export default function CompletedPaymentsList({
           payment_opening_status: row.payment_opening_status,
           cash_received_detail: row.cash_received_detail,
           cash_change_detail: row.cash_change_detail,
+          transfer_change_detail: row.transfer_change_detail ?? [],
           cash_refund_detail: row.cash_refund_detail,
           banco_id: row.banco_id ?? null,
           banco_nombre: row.banco_nombre ?? null,
@@ -575,6 +577,7 @@ export default function CompletedPaymentsList({
         requiresSupervisor: isForeignCashier,
         cashReceivedDetail: payment.cash_received_detail ?? [],
         cashChangeDetail: payment.cash_change_detail ?? [],
+        transferChangeDetail: payment.transfer_change_detail ?? [],
         items: payment.items.map((item) => ({
           id: item.id,
           paymentEntryId: item.paymentEntryId,
@@ -1447,6 +1450,7 @@ export default function CompletedPaymentsList({
                 requiresSupervisor: true,
                 cashReceivedDetail: payment.cash_received_detail ?? [],
                 cashChangeDetail: payment.cash_change_detail ?? [],
+                transferChangeDetail: payment.transfer_change_detail ?? [],
                 items: payment.items.map((item) => ({
                   id: item.id,
                   paymentEntryId: item.paymentEntryId,
