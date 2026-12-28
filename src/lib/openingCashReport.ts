@@ -187,7 +187,50 @@ export type ClosedOpeningCountRow = {
   qtyCounted: number;
 };
 
-/** Conteo guardado al cerrar; los cierres anteriores al conteo usan la cantidad del sistema como contada. */
+type CashierClosingCount = {
+  denomination_id: string;
+  denomination_value: number;
+  denomination_type: string | null;
+  qty_counted: number;
+};
+
+/** Combina las cantidades del sistema con lo que contó el cajero al cerrar. */
+export function mergeCashierClosingCounts(
+  systemRows: ClosedOpeningCountRow[],
+  cashierCounts: CashierClosingCount[],
+): ClosedOpeningCountRow[] {
+  if (cashierCounts.length === 0) return systemRows;
+  const countedById = new Map(cashierCounts.map((row) => [row.denomination_id, Number(row.qty_counted ?? 0)]));
+  const merged = new Map<string, ClosedOpeningCountRow>();
+  for (const row of systemRows) {
+    const current = merged.get(row.denominationId);
+    if (current) {
+      current.qtySystem += row.qtySystem;
+      current.qtyCounted = countedById.get(row.denominationId) ?? current.qtySystem;
+      continue;
+    }
+    merged.set(row.denominationId, {
+      ...row,
+      key: row.denominationId,
+      qtyCounted: countedById.get(row.denominationId) ?? row.qtySystem,
+    });
+  }
+  for (const row of cashierCounts) {
+    const value = Number(row.denomination_value ?? 0);
+    if (merged.has(row.denomination_id) || value <= 0) continue;
+    merged.set(row.denomination_id, {
+      key: row.denomination_id,
+      denominationId: row.denomination_id,
+      value,
+      isBill: row.denomination_type === "bill",
+      qtySystem: 0,
+      qtyCounted: Number(row.qty_counted ?? 0),
+    });
+  }
+  return Array.from(merged.values());
+}
+
+/** Conteo aprobado; si aún no se aprueba, el del cajero; si no hay ninguno, la cantidad del sistema. */
 export async function fetchClosedOpeningCount(params: {
   openingId: string;
   shiftId: string;
@@ -226,8 +269,14 @@ export async function fetchClosedOpeningCount(params: {
       .map(({ order: _order, ...row }) => row);
   }
 
-  const snapshot = await fetchOpeningDenomSnapshot(params);
-  return snapshot.map((row, index) => ({
+  const [snapshot, cashierResult] = await Promise.all([
+    fetchOpeningDenomSnapshot(params),
+    (supabase.from("cash_register_closing_counts" as any) as any)
+      .select("denomination_id, denomination_value, denomination_type, qty_counted")
+      .eq("opening_id", params.openingId),
+  ]);
+  if (cashierResult.error) throw cashierResult.error;
+  const systemRows = snapshot.map((row, index) => ({
     key: `${row.denomination_id}-${index}`,
     denominationId: row.denomination_id,
     value: row.value,
@@ -235,6 +284,7 @@ export async function fetchClosedOpeningCount(params: {
     qtySystem: row.qty_current,
     qtyCounted: row.qty_current,
   }));
+  return mergeCashierClosingCounts(systemRows, (cashierResult.data ?? []) as CashierClosingCount[]);
 }
 
 export async function fetchPaymentsForOpeningWindow(params: {
