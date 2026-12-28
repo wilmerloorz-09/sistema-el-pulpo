@@ -48,6 +48,8 @@ interface Props {
   annulling?: boolean;
   registeringMovement?: boolean;
   canAnnulOpen?: boolean;
+  /** Habilita Resumen y Desglose. */
+  canViewSummary?: boolean;
   readOnly?: boolean;
   cashierDenomGroups?: CajaCashierDenomGroup[];
 }
@@ -124,6 +126,7 @@ export default function ShiftSummary({
   annulling = false,
   registeringMovement = false,
   canAnnulOpen = false,
+  canViewSummary = false,
   readOnly = false,
   cashierDenomGroups = [],
 }: Props) {
@@ -244,7 +247,9 @@ export default function ShiftSummary({
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 sm:gap-x-6 sm:gap-y-3">
           <button
             type="button"
-            className="hidden items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 sm:inline-flex"
+            className="hidden items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-600 sm:inline-flex"
+            disabled={!canViewSummary}
+            title={canViewSummary ? undefined : "Solo disponible para supervisores"}
             onClick={() => setShowTotals(true)}
           >
             <BarChart3 className="h-4 w-4" />
@@ -252,7 +257,9 @@ export default function ShiftSummary({
           </button>
           <button
             type="button"
-            className="hidden items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 sm:inline-flex"
+            className="hidden items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-600 sm:inline-flex"
+            disabled={!canViewSummary}
+            title={canViewSummary ? undefined : "Solo disponible para supervisores"}
             onClick={() => setShowDenoms(true)}
           >
             <Coins className="h-4 w-4" />
@@ -284,7 +291,9 @@ export default function ShiftSummary({
         <div className="flex flex-wrap items-center justify-end gap-x-3 sm:hidden">
           <button
             type="button"
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={!canViewSummary}
+            title={canViewSummary ? undefined : "Solo disponible para supervisores"}
             onClick={() => setShowTotals(true)}
           >
             <BarChart3 className="h-3 w-3" />
@@ -292,7 +301,9 @@ export default function ShiftSummary({
           </button>
           <button
             type="button"
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={!canViewSummary}
+            title={canViewSummary ? undefined : "Solo disponible para supervisores"}
             onClick={() => setShowDenoms(true)}
           >
             <Coins className="h-3 w-3" />
@@ -309,7 +320,7 @@ export default function ShiftSummary({
         </div>
       </div>
 
-      <Dialog open={showTotals} onOpenChange={setShowTotals}>
+      <Dialog open={canViewSummary && showTotals} onOpenChange={setShowTotals}>
         <DialogContent className="font-sans flex max-h-dialog-safe w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-hidden border-orange-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-[0_32px_80px_-44px_rgba(249,115,22,0.45)] sm:max-w-[1180px] sm:p-6 sm:pb-6 xl:max-w-[1320px]">
           <DialogHeader className="shrink-0 pr-8">
             <DialogTitle className="flex items-center gap-2 text-xl font-bold">
@@ -510,7 +521,7 @@ export default function ShiftSummary({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showDenoms} onOpenChange={setShowDenoms}>
+      <Dialog open={canViewSummary && showDenoms} onOpenChange={setShowDenoms}>
         <DialogContent className="font-sans flex max-h-dialog-safe w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-hidden border-orange-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-[0_32px_80px_-44px_rgba(249,115,22,0.55)] sm:max-w-[96vw] sm:p-6 sm:pb-6 xl:max-w-6xl">
           <DialogHeader className="shrink-0 pr-8">
             <DialogTitle className="flex items-center gap-2 text-xl font-bold">

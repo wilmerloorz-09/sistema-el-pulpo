@@ -13,6 +13,7 @@ import {
 import { useBranch } from "@/contexts/BranchContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBranchShiftGate } from "@/hooks/useBranchShiftGate";
+import { useIsBranchSupervisor } from "@/hooks/useIsBranchSupervisor";
 import { useBreakpoint } from "@/hooks/useBreakpoint";
 import { supabase } from "@/services/DatabaseService";
 import { Button } from "@/components/ui/button";
@@ -84,6 +85,7 @@ const Caja = () => {
   const { user } = useAuth();
   const { permissions, isGlobalAdmin, activeBranch } = useBranch();
   const shiftGateQuery = useBranchShiftGate();
+  const isBranchSupervisor = useIsBranchSupervisor();
   const { isDesktop } = useBreakpoint();
   const [searchParams, setSearchParams] = useSearchParams();
   const [completedFilters, setCompletedFilters] = useState<CompletedPaymentsFilters>({
@@ -1305,6 +1307,7 @@ const Caja = () => {
                     annulling={annulCashOpening.isPending}
                     registeringMovement={registerCashMovement.isPending}
                     canAnnulOpen={canAnnulSelectedOpening}
+                    canViewSummary={isBranchSupervisor}
                     readOnly={summaryReadOnly}
                     cashierDenomGroups={scopedCajaSummary.cashierGroups}
                   />
