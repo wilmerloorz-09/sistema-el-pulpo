@@ -48,7 +48,7 @@ interface Props {
   annulling?: boolean;
   registeringMovement?: boolean;
   canAnnulOpen?: boolean;
-  /** Habilita Resumen y Desglose. */
+  /** Habilita Resumen, Desglose y las cantidades del sistema en el cierre. */
   canViewSummary?: boolean;
   readOnly?: boolean;
   cashierDenomGroups?: CajaCashierDenomGroup[];
@@ -169,11 +169,12 @@ export default function ShiftSummary({
   const remainingReasonChars = Math.max(0, 10 - trimmedAnnulReason.length);
   const canConfirmAnnul = trimmedAnnulReason.length >= 10 && !currentOpeningHasSales && !annulling;
 
+  const blindClose = !canViewSummary;
   const closingRows = sortedDenoms.map((denomination) => {
     const key = denomination.denomination_id || denomination.id;
     const raw = countedDraft[key] ?? "";
     const qtySystem = Number(denomination.qty_current ?? 0);
-    const qtyCounted = raw === "" ? qtySystem : Number.parseInt(raw, 10);
+    const qtyCounted = raw === "" ? (blindClose ? 0 : qtySystem) : Number.parseInt(raw, 10);
     const value = Number(denomination.value ?? 0);
     return {
       key,
@@ -185,7 +186,11 @@ export default function ShiftSummary({
     };
   });
 
+  const missingBlindCounts = blindClose
+    && closingRows.some((row) => Boolean(row.denominationId) && (countedDraft[row.key] ?? "") === "");
+
   const handleCloseCash = async () => {
+    if (missingBlindCounts) return;
     try {
       await onClose({
         notes: notes || undefined,
@@ -599,8 +604,14 @@ export default function ShiftSummary({
               <DialogTitle className="text-base sm:text-lg">Cerrar Caja</DialogTitle>
             </DialogHeader>
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain sm:space-y-3">
+              {blindClose && (
+                <p className="text-xs text-muted-foreground">
+                  Escribe cuántas unidades contaste en cada fila. Si no hay ninguna, escribe 0.
+                </p>
+              )}
               <CierreCajaConteoTabla
                 filas={closingRows}
+                ocultarSistema={blindClose}
                 edicion={{
                   borrador: countedDraft,
                   onChange: (key, valor) => setCountedDraft((prev) => ({ ...prev, [key]: valor })),
@@ -621,7 +632,7 @@ export default function ShiftSummary({
               </Button>
               <Button
                 onClick={handleCloseCash}
-                disabled={closing}
+                disabled={closing || missingBlindCounts}
                 className="flex-1 gap-2 rounded-xl px-3 sm:flex-none sm:px-4"
               >
                 {closing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
