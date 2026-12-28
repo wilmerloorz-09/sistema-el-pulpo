@@ -36,7 +36,7 @@ describe("ShiftSummary acceso a Resumen y Desglose", () => {
     expect(screen.queryByText("Resumen de caja")).toBeNull();
   });
 
-  it("habilita Resumen y Desglose para supervisores", () => {
+  it("habilita Resumen y Desglose para administradores", () => {
     render(<ShiftSummary shift={shift} onClose={() => {}} closing={false} canViewSummary />);
     expect(buttons("Desglose").every((button) => !button.disabled)).toBe(true);
     fireEvent.click(buttons("Resumen")[0]);

@@ -249,7 +249,7 @@ export default function ShiftSummary({
             type="button"
             className="hidden items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-600 sm:inline-flex"
             disabled={!canViewSummary}
-            title={canViewSummary ? undefined : "Solo disponible para supervisores"}
+            title={canViewSummary ? undefined : "Solo disponible para administradores"}
             onClick={() => setShowTotals(true)}
           >
             <BarChart3 className="h-4 w-4" />
@@ -259,7 +259,7 @@ export default function ShiftSummary({
             type="button"
             className="hidden items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-600 sm:inline-flex"
             disabled={!canViewSummary}
-            title={canViewSummary ? undefined : "Solo disponible para supervisores"}
+            title={canViewSummary ? undefined : "Solo disponible para administradores"}
             onClick={() => setShowDenoms(true)}
           >
             <Coins className="h-4 w-4" />
@@ -293,7 +293,7 @@ export default function ShiftSummary({
             type="button"
             className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
             disabled={!canViewSummary}
-            title={canViewSummary ? undefined : "Solo disponible para supervisores"}
+            title={canViewSummary ? undefined : "Solo disponible para administradores"}
             onClick={() => setShowTotals(true)}
           >
             <BarChart3 className="h-3 w-3" />
@@ -303,7 +303,7 @@ export default function ShiftSummary({
             type="button"
             className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
             disabled={!canViewSummary}
-            title={canViewSummary ? undefined : "Solo disponible para supervisores"}
+            title={canViewSummary ? undefined : "Solo disponible para administradores"}
             onClick={() => setShowDenoms(true)}
           >
             <Coins className="h-3 w-3" />
