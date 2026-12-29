@@ -126,6 +126,8 @@ interface Props {
   /** Re-cobrar la orden de la fila (misma orden anulada; legacy: sucesora si aplica). */
   onChargeOrder?: (args: { orderId: string; successorOrderId: string | null }) => void;
   canChargePayments?: boolean;
+  /** Oculta montos cobrados y el total. Productos y cantidades siguen visibles. */
+  hideCollectedAmounts?: boolean;
 }
 
 const scopeOptions: { value: CompletedPaymentsScope; label: string }[] = [
@@ -247,6 +249,7 @@ export default function CompletedPaymentsList({
   onVoidWithSupervisor,
   onChargeOrder,
   canChargePayments = false,
+  hideCollectedAmounts = false,
 }: Props) {
   const [expandedPaymentId, setExpandedPaymentId] = useState<string | null>(null);
   const [modalState, setModalState] = useState<{
@@ -735,10 +738,12 @@ export default function CompletedPaymentsList({
               <span className="text-muted-foreground">Pagos</span>
               <p className="text-center font-semibold text-foreground">{visibleTotal}</p>
             </div>
-            <div className="rounded-2xl border border-emerald-200 bg-white px-3 py-2 text-sm shadow-sm">
-              <span className="text-muted-foreground">Total cobrado</span>
-              <p className="text-right font-semibold text-foreground">{formatCurrency(visibleCollectedTotal)}</p>
-            </div>
+            {!hideCollectedAmounts && (
+              <div className="rounded-2xl border border-emerald-200 bg-white px-3 py-2 text-sm shadow-sm">
+                <span className="text-muted-foreground">Total cobrado</span>
+                <p className="text-right font-semibold text-foreground">{formatCurrency(visibleCollectedTotal)}</p>
+              </div>
+            )}
           </div>
 
         </div>
@@ -874,9 +879,11 @@ export default function CompletedPaymentsList({
                     </div>
 
                     {/* Middle Section: Amount and Detail Button */}
-                    <div className="flex flex-row items-center justify-between lg:justify-end gap-4 shrink-0 pl-11 lg:pl-0 mt-2 lg:mt-0">
-                      <p className="text-[1.45rem] font-semibold tracking-[-0.03em] text-slate-950">${payment.amount.toFixed(2)}</p>
-                    </div>
+                    {!hideCollectedAmounts && (
+                      <div className="flex flex-row items-center justify-between lg:justify-end gap-4 shrink-0 pl-11 lg:pl-0 mt-2 lg:mt-0">
+                        <p className="text-[1.45rem] font-semibold tracking-[-0.03em] text-slate-950">${payment.amount.toFixed(2)}</p>
+                      </div>
+                    )}
 
                     {/* Right Section: Actions */}
                     <div className="flex items-center justify-start lg:justify-end gap-3 pl-11 lg:pl-0 shrink-0 mt-2 lg:mt-0">
@@ -975,17 +982,27 @@ export default function CompletedPaymentsList({
                         </div>
 
                         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                          <div className="hidden grid-cols-[minmax(0,1.8fr)_120px_110px_110px] gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 sm:grid">
+                          <div className={cn(
+                            "hidden gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500 sm:grid",
+                            hideCollectedAmounts
+                              ? "grid-cols-[minmax(0,1.8fr)_120px_110px]"
+                              : "grid-cols-[minmax(0,1.8fr)_120px_110px_110px]",
+                          )}>
                             <span>Detalle</span>
                             <span>Metodo</span>
                             <span className="text-right">Estado</span>
-                            <span className="text-right">Monto</span>
+                            {!hideCollectedAmounts && <span className="text-right">Monto</span>}
                           </div>
                           <div className="divide-y divide-slate-100">
                             {payment.items.map((item) => (
                                 <div
                                   key={item.id + item.paymentEntryId}
-                                  className="grid gap-2 px-4 py-3 text-sm sm:grid-cols-[minmax(0,1.8fr)_120px_110px_110px] sm:gap-3"
+                                  className={cn(
+                                    "grid gap-2 px-4 py-3 text-sm sm:gap-3",
+                                    hideCollectedAmounts
+                                      ? "sm:grid-cols-[minmax(0,1.8fr)_120px_110px]"
+                                      : "sm:grid-cols-[minmax(0,1.8fr)_120px_110px_110px]",
+                                  )}
                                 >
                                   <div className="min-w-0">
                                     <p className="truncate font-medium text-slate-900">
@@ -994,7 +1011,9 @@ export default function CompletedPaymentsList({
                                   </div>
                                   <div className="text-sm text-slate-600">{item.method_name}</div>
                                   <div className="sm:text-right"><PaymentStatusBadge status={item.status} /></div>
-                                  <div className="font-semibold text-slate-900 sm:text-right">${item.amount.toFixed(2)}</div>
+                                  {!hideCollectedAmounts && (
+                                    <div className="font-semibold text-slate-900 sm:text-right">${item.amount.toFixed(2)}</div>
+                                  )}
                                 </div>
                             ))}
                           </div>
@@ -1023,7 +1042,7 @@ export default function CompletedPaymentsList({
             <DialogTitle>{changeDetailState.title}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            {changeDetailState.isVoided && changeDetailState.paidAmount > 0.005 && (
+            {!hideCollectedAmounts && changeDetailState.isVoided && changeDetailState.paidAmount > 0.005 && (
               <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-sm font-medium text-slate-600">Monto cobrado (anulado)</span>
@@ -1047,11 +1066,15 @@ export default function CompletedPaymentsList({
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-slate-950">Transferencia</p>
-                        <p className="text-xs text-sky-900/70">Monto aplicado al cobro</p>
+                        {!hideCollectedAmounts && (
+                          <p className="text-xs text-sky-900/70">Monto aplicado al cobro</p>
+                        )}
                       </div>
-                      <span className="text-lg font-bold text-sky-700">
-                        {formatCurrency(transfer.amount)}
-                      </span>
+                      {!hideCollectedAmounts && (
+                        <span className="text-lg font-bold text-sky-700">
+                          {formatCurrency(transfer.amount)}
+                        </span>
+                      )}
                     </div>
 
                     <div className="space-y-1.5 rounded-xl bg-white/80 px-3 py-2 text-sm">
@@ -1114,7 +1137,9 @@ export default function CompletedPaymentsList({
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3">
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-sm font-semibold text-slate-950">Cliente entrego</span>
-                      <span className="text-lg font-bold text-emerald-700">{formatCurrency(changeDetailState.receivedAmount)}</span>
+                      {!hideCollectedAmounts && (
+                        <span className="text-lg font-bold text-emerald-700">{formatCurrency(changeDetailState.receivedAmount)}</span>
+                      )}
                     </div>
                     {changeDetailState.receivedLines.length === 0 && (
                       <p className="mt-1 text-xs font-medium text-emerald-800/70">
@@ -1130,7 +1155,9 @@ export default function CompletedPaymentsList({
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3">
                     <div className="mb-2 flex items-center justify-between gap-3">
                       <span className="text-sm font-semibold text-slate-950">Monedas y billetes recibidos</span>
-                      <span className="text-lg font-bold text-emerald-700">{formatCurrency(sumDetailLines(changeDetailState.receivedLines))}</span>
+                      {!hideCollectedAmounts && (
+                        <span className="text-lg font-bold text-emerald-700">{formatCurrency(sumDetailLines(changeDetailState.receivedLines))}</span>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       {changeDetailState.receivedLines.map((line) => (
@@ -1144,7 +1171,9 @@ export default function CompletedPaymentsList({
                             />
                             <span className="truncate text-slate-900">{line.qty}x {line.label}</span>
                           </div>
-                          <span className="font-semibold text-slate-950">{formatCurrency(line.total)}</span>
+                          {!hideCollectedAmounts && (
+                            <span className="font-semibold text-slate-950">{formatCurrency(line.total)}</span>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -1164,7 +1193,9 @@ export default function CompletedPaymentsList({
                           </p>
                         )}
                       </div>
-                      <span className="text-lg font-bold text-orange-700">{formatCurrency(sumDetailLines(changeDetailState.changeLines))}</span>
+                      {!hideCollectedAmounts && (
+                        <span className="text-lg font-bold text-orange-700">{formatCurrency(sumDetailLines(changeDetailState.changeLines))}</span>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       {changeDetailState.changeLines.map((line) => (
@@ -1178,14 +1209,16 @@ export default function CompletedPaymentsList({
                             />
                             <span className="truncate text-slate-900">{line.qty}x {line.label}</span>
                           </div>
-                          <span className="font-semibold text-slate-950">{formatCurrency(line.total)}</span>
+                          {!hideCollectedAmounts && (
+                            <span className="font-semibold text-slate-950">{formatCurrency(line.total)}</span>
+                          )}
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
 
-                {changeDetailState.undocumentedChange > 0.005 && (
+                {!hideCollectedAmounts && changeDetailState.undocumentedChange > 0.005 && (
                   <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-sm font-semibold text-slate-950">
@@ -1220,13 +1253,15 @@ export default function CompletedPaymentsList({
                       <span className="text-sm font-semibold text-slate-950">
                         {changeDetailState.isVoided ? "Devuelto al anular" : "Devuelto al cliente"}
                       </span>
-                      {changeDetailState.isVoided && (
+                      {changeDetailState.isVoided && !hideCollectedAmounts && (
                         <p className="mt-0.5 text-[11px] text-red-900/70">
                           Reembolso del monto cobrado ({formatCurrency(changeDetailState.paidAmount)}).
                         </p>
                       )}
                     </div>
-                    <span className="text-lg font-bold text-red-700">{formatCurrency(sumDetailLines(changeDetailState.refundLines))}</span>
+                    {!hideCollectedAmounts && (
+                      <span className="text-lg font-bold text-red-700">{formatCurrency(sumDetailLines(changeDetailState.refundLines))}</span>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     {changeDetailState.refundLines.map((line) => (
@@ -1240,7 +1275,9 @@ export default function CompletedPaymentsList({
                           />
                           <span className="truncate text-slate-900">{line.qty}x {line.label}</span>
                         </div>
-                        <span className="font-semibold text-slate-950">{formatCurrency(line.total)}</span>
+                        {!hideCollectedAmounts && (
+                          <span className="font-semibold text-slate-950">{formatCurrency(line.total)}</span>
+                        )}
                       </div>
                     ))}
                   </div>

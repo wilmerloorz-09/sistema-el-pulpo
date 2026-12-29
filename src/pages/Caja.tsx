@@ -895,6 +895,7 @@ const Caja = () => {
               permissions={permissions}
               canVoidPayments={canOperateCaja}
               canChargePayments={false}
+              hideCollectedAmounts={!isGlobalAdmin}
               shiftDenoms={shift?.denoms ?? []}
               cashierUsers={captureCandidates}
               currentUserId={user?.id ?? null}
@@ -1391,6 +1392,7 @@ const Caja = () => {
                 permissions={permissions}
                 canVoidPayments={canOperateCaja}
                 canChargePayments={canChargeFromCompleted}
+                hideCollectedAmounts={!isGlobalAdmin}
                 shiftDenoms={shift.denoms}
                 cashierUsers={captureCandidates}
                 currentUserId={user?.id ?? null}
