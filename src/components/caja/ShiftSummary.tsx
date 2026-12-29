@@ -48,8 +48,10 @@ interface Props {
   annulling?: boolean;
   registeringMovement?: boolean;
   canAnnulOpen?: boolean;
-  /** Habilita Resumen, Desglose y las cantidades del sistema en el cierre. */
+  /** Habilita Resumen y Desglose. */
   canViewSummary?: boolean;
+  /** Muestra las cantidades del sistema y la diferencia en el cierre. */
+  showSystemCloseCounts?: boolean;
   readOnly?: boolean;
   cashierDenomGroups?: CajaCashierDenomGroup[];
 }
@@ -127,6 +129,7 @@ export default function ShiftSummary({
   registeringMovement = false,
   canAnnulOpen = false,
   canViewSummary = false,
+  showSystemCloseCounts = false,
   readOnly = false,
   cashierDenomGroups = [],
 }: Props) {
@@ -169,7 +172,7 @@ export default function ShiftSummary({
   const remainingReasonChars = Math.max(0, 10 - trimmedAnnulReason.length);
   const canConfirmAnnul = trimmedAnnulReason.length >= 10 && !currentOpeningHasSales && !annulling;
 
-  const blindClose = !canViewSummary;
+  const blindClose = !showSystemCloseCounts;
   const closingRows = sortedDenoms.map((denomination) => {
     const key = denomination.denomination_id || denomination.id;
     const raw = countedDraft[key] ?? "";
@@ -254,7 +257,7 @@ export default function ShiftSummary({
             type="button"
             className="hidden items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-600 sm:inline-flex"
             disabled={!canViewSummary}
-            title={canViewSummary ? undefined : "Solo disponible para administradores"}
+            title={canViewSummary ? undefined : "Disponible cuando la caja no tiene pagos registrados"}
             onClick={() => setShowTotals(true)}
           >
             <BarChart3 className="h-4 w-4" />
@@ -264,7 +267,7 @@ export default function ShiftSummary({
             type="button"
             className="hidden items-center gap-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-600 sm:inline-flex"
             disabled={!canViewSummary}
-            title={canViewSummary ? undefined : "Solo disponible para administradores"}
+            title={canViewSummary ? undefined : "Disponible cuando la caja no tiene pagos registrados"}
             onClick={() => setShowDenoms(true)}
           >
             <Coins className="h-4 w-4" />
@@ -298,7 +301,7 @@ export default function ShiftSummary({
             type="button"
             className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
             disabled={!canViewSummary}
-            title={canViewSummary ? undefined : "Solo disponible para administradores"}
+            title={canViewSummary ? undefined : "Disponible cuando la caja no tiene pagos registrados"}
             onClick={() => setShowTotals(true)}
           >
             <BarChart3 className="h-3 w-3" />
@@ -308,7 +311,7 @@ export default function ShiftSummary({
             type="button"
             className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
             disabled={!canViewSummary}
-            title={canViewSummary ? undefined : "Solo disponible para administradores"}
+            title={canViewSummary ? undefined : "Disponible cuando la caja no tiene pagos registrados"}
             onClick={() => setShowDenoms(true)}
           >
             <Coins className="h-3 w-3" />

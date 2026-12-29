@@ -231,6 +231,7 @@ export function invalidateOperationalOrderQueries(
     includeShiftGate?: boolean;
     includeCurrentShift?: boolean;
     includeCashMovements?: boolean;
+    includeCajaSummary?: boolean;
     includeAutopedidos?: boolean;
     orderId?: string | null;
   },
@@ -243,6 +244,7 @@ export function invalidateOperationalOrderQueries(
     includeShiftGate = false,
     includeCurrentShift = false,
     includeCashMovements = false,
+    includeCajaSummary = false,
     includeAutopedidos = false,
     orderId = null,
   } = options ?? {};
@@ -287,6 +289,9 @@ export function invalidateOperationalOrderQueries(
   if (includeCashMovements) {
     // ["cash-register-movements", shiftId] — sin branch en la key
     void qc.invalidateQueries({ queryKey: qk.cashRegisterMovements });
+  }
+  if (includeCajaSummary) {
+    void qc.invalidateQueries({ queryKey: ["cashier-method-summary"] });
   }
   if (includeAutopedidos) {
     invalidatePrefixed(qk.autopedidosQr);

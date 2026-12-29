@@ -36,8 +36,15 @@ describe("ShiftSummary acceso a Resumen y Desglose", () => {
     expect(screen.queryByText("Resumen de caja")).toBeNull();
   });
 
-  it("habilita Resumen y Desglose para administradores", () => {
+  it("habilita Resumen y Desglose cuando la caja todavia no tiene pagos", () => {
     render(<ShiftSummary shift={shift} onClose={() => {}} closing={false} canViewSummary />);
+    expect(buttons("Resumen").every((button) => !button.disabled)).toBe(true);
+    fireEvent.click(buttons("Cerrar caja")[0]);
+    expect(screen.queryByText("Cant.")).toBeNull();
+  });
+
+  it("habilita Resumen y Desglose para administradores", () => {
+    render(<ShiftSummary shift={shift} onClose={() => {}} closing={false} canViewSummary showSystemCloseCounts />);
     expect(buttons("Desglose").every((button) => !button.disabled)).toBe(true);
     fireEvent.click(buttons("Resumen")[0]);
     expect(screen.getByText("Resumen de caja")).toBeTruthy();
@@ -80,7 +87,7 @@ describe("ShiftSummary cierre de caja", () => {
   });
 
   it("muestra la tabla completa a administradores", () => {
-    render(<ShiftSummary shift={shiftWithDenoms} onClose={() => {}} closing={false} canViewSummary />);
+    render(<ShiftSummary shift={shiftWithDenoms} onClose={() => {}} closing={false} canViewSummary showSystemCloseCounts />);
     fireEvent.click(buttons("Cerrar caja")[0]);
     expect(screen.getByText("Cant.")).toBeTruthy();
     expect(screen.getByText("Subt.")).toBeTruthy();

@@ -1,4 +1,4 @@
-import { dbSelect } from "@/services/DatabaseService";
+import { dbSelect, dbSelectStrict } from "@/services/DatabaseService";
 
 export type RegisterSummaryPaymentRow = {
   id: string;
@@ -16,8 +16,11 @@ export async function fetchPaymentsForRegisterSummary(params: {
   branchId: string;
   rangeStart: string;
   rangeEnd?: string;
+  /** Si falla la lectura, lanza el error en lugar de devolver una lista vacía. */
+  strict?: boolean;
 }): Promise<RegisterSummaryPaymentRow[]> {
   const select = "id, amount, payment_method_id, created_at, created_by, notes, status, order_id, shift_id";
+  const read = params.strict ? dbSelectStrict : dbSelect;
   const byId = new Map<string, RegisterSummaryPaymentRow>();
 
   const pushRows = (rows: Array<RegisterSummaryPaymentRow & { order_id?: string }>) => {
@@ -35,7 +38,7 @@ export async function fetchPaymentsForRegisterSummary(params: {
     }
   };
 
-  const orders = await dbSelect<{ id: string }>("orders", {
+  const orders = await read<{ id: string }>("orders", {
     select: "id",
     filters: [
       { column: "cash_shift_id", op: "eq", value: params.shiftId },
@@ -54,7 +57,7 @@ export async function fetchPaymentsForRegisterSummary(params: {
     }
 
     pushRows(
-      await dbSelect<RegisterSummaryPaymentRow & { order_id?: string }>("payments", {
+      await read<RegisterSummaryPaymentRow & { order_id?: string }>("payments", {
         select,
         filters: orderPaymentFilters,
       }),
@@ -70,7 +73,7 @@ export async function fetchPaymentsForRegisterSummary(params: {
   }
 
   pushRows(
-    await dbSelect<RegisterSummaryPaymentRow & { order_id?: string }>("payments", {
+    await read<RegisterSummaryPaymentRow & { order_id?: string }>("payments", {
       select,
       filters: shiftPaymentFilters,
     }),

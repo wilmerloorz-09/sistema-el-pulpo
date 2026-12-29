@@ -3544,6 +3544,7 @@ export function useCaja(params?: {
           includePromotions: true,
           includeCurrentShift: true,
           includeCashMovements: true,
+          includeCajaSummary: true,
           includeShiftGate: false,
           orderId: variables.orderId,
         });
@@ -3663,6 +3664,7 @@ export function useCaja(params?: {
         includeShiftGate: true,
         includeCurrentShift: true,
         includeCashMovements: true,
+        includeCajaSummary: true,
       });
       toast.success("Pago anulado exitosamente");
     },
@@ -3730,6 +3732,7 @@ export function useCaja(params?: {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["current-shift"] });
       qc.invalidateQueries({ queryKey: ["branch-shift-gate"] });
+      qc.invalidateQueries({ queryKey: ["cashier-method-summary"] });
       toast.success("Apertura anulada");
     },
     onError: (err: any) => toast.error(err.message),

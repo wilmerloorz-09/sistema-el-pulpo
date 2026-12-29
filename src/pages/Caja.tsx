@@ -218,15 +218,36 @@ const Caja = () => {
     queryFn: async (): Promise<{
       methodSummary: CompletedPaymentsMethodSummary[];
       transferCashChangeTotal: number;
+      registeredPaymentCount: number;
     }> => {
       if (!activeBranch?.id || !shift?.id || !shift?.opened_at) {
-        return { methodSummary: [], transferCashChangeTotal: 0 };
+        return { methodSummary: [], transferCashChangeTotal: 0, registeredPaymentCount: 0 };
       }
 
       const openingHistory =
         shiftRegisterSnapshot?.openingHistory ?? shift?.openingHistory ?? [];
       const cashierOpening = registerSummaryOpening
         ?? resolveCashierOpening(openingHistory, registerSummaryCashierId);
+
+      let registeredPaymentCount = 0;
+      if (cashierOpening?.id) {
+        const registeredRaw = await fetchPaymentsForRegisterSummary({
+          shiftId: shift.id,
+          branchId: activeBranch.id,
+          rangeStart: cashierOpening.opened_at,
+          rangeEnd: cashierOpening.closed_at ?? shift.closed_at ?? undefined,
+          strict: true,
+        });
+        registeredPaymentCount = registeredRaw.filter((payment) =>
+          belongsToCashierRegisterActivity({
+            actorId: payment.created_by,
+            activityAt: payment.created_at,
+            cashierId: registerSummaryCashierId,
+            opening: cashierOpening,
+            openingHistory,
+          }),
+        ).length;
+      }
 
       let paymentsRaw: Awaited<ReturnType<typeof fetchPaymentsForRegisterSummary>> = [];
       let usedOpeningRpc = false;
@@ -273,7 +294,7 @@ const Caja = () => {
 
       const paymentIds = paymentsRaw.map((p) => p.id).filter(Boolean);
       if (paymentIds.length === 0) {
-        return { methodSummary, transferCashChangeTotal: 0 };
+        return { methodSummary, transferCashChangeTotal: 0, registeredPaymentCount };
       }
 
       const changeOutRows = await dbSelect<any>("cash_movements", {
@@ -305,13 +326,17 @@ const Caja = () => {
         denominationValueById,
       });
 
-      return { methodSummary, transferCashChangeTotal };
+      return { methodSummary, transferCashChangeTotal, registeredPaymentCount };
     },
     staleTime: OPERATIONAL_STALE_MS,
   });
 
   const shiftSummaryMethodSummary = cashierMethodSummaryQuery.data?.methodSummary ?? [];
   const shiftSummaryTransferCashChange = cashierMethodSummaryQuery.data?.transferCashChangeTotal ?? 0;
+  const cajaSinPagosRegistrados =
+    Boolean(registerSummaryOpening?.id)
+    && cashierMethodSummaryQuery.isSuccess
+    && (cashierMethodSummaryQuery.data?.registeredPaymentCount ?? 0) === 0;
 
   const currentUserCashierCandidate = useMemo(
     () => (user?.id ? captureCandidates.find((c) => c.id === user.id) ?? null : null),
@@ -1305,7 +1330,8 @@ const Caja = () => {
                     annulling={annulCashOpening.isPending}
                     registeringMovement={registerCashMovement.isPending}
                     canAnnulOpen={canAnnulSelectedOpening}
-                    canViewSummary={isGlobalAdmin}
+                    canViewSummary={isGlobalAdmin || cajaSinPagosRegistrados}
+                    showSystemCloseCounts={isGlobalAdmin}
                     readOnly={summaryReadOnly}
                     cashierDenomGroups={scopedCajaSummary.cashierGroups}
                   />
